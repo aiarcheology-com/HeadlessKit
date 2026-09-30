@@ -2,8 +2,6 @@
 //  LineFraming.swift
 //  HeadlessKitTransport
 //
-//  AIA-0970.
-//
 
 // Compiled only into Debug builds and host tools; see "Release footprint" in README.md.
 #if DEBUG || HeadlessHost
@@ -80,6 +78,22 @@ public struct HeadlessEndpoint: Codable, Hashable, Sendable {
 	public static func read(from url: URL) throws -> HeadlessEndpoint {
 		try HeadlessCoding.makeDecoder().decode(HeadlessEndpoint.self, from: Data(contentsOf: url))
 	}
+
+	/// The endpoint file inside Application Support. One literal, so the footprint check finds it
+	/// in a binary (`strings` misses literals under 16 bytes) and knows it as the kit's own.
+	private static let applicationSupportPath = "Headless/endpoint.json"
+
+	/// Where an app publishes its endpoint by default: `Headless/endpoint.json` in its Application
+	/// Support directory. In an iOS app, or a sandboxed macOS app, that is inside the app's own
+	/// container. An unsandboxed macOS process shares the user's Application Support with every
+	/// other one, so it should pass its own file, for example under its bundle identifier.
+	public static var defaultFile: URL {
+		URL.applicationSupportDirectory.appending(path: applicationSupportPath)
+	}
+
+	/// ``defaultFile`` relative to an iOS app's data container, for a host that reads it with
+	/// `xcrun simctl get_app_container <device> <bundle id> data`.
+	public static let containerPath = "Library/Application Support/" + applicationSupportPath
 }
 
 /// A failure of the connection itself, as opposed to an error response from the app.

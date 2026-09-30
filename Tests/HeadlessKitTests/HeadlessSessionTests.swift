@@ -2,8 +2,6 @@
 //  HeadlessSessionTests.swift
 //  HeadlessKitTests
 //
-//  AIA-0970.
-//
 
 import Foundation
 import XCTest

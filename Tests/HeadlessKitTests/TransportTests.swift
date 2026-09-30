@@ -2,8 +2,6 @@
 //  TransportTests.swift
 //  HeadlessKitTests
 //
-//  AIA-0970.
-//
 
 #if canImport(Network)
 import Darwin
@@ -95,8 +93,8 @@ final class TransportTests: XCTestCase {
 		} catch let error as HeadlessTransportError {
 			XCTAssertEqual(error.kind, .timeout, "\(error)")
 		}
-		// The timed-out client closed its connection, which gave up the controller slot at once
-		// (AIA-0992): the app is still finishing the abandoned wait, and the next request queues
+		// The timed-out client closed its connection, which gave up the controller slot at once:
+		// the app is still finishing the abandoned wait, and the next request queues
 		// behind it and may itself time out once. Each timeout closes again, so it is never `busy`.
 		var recovered: Response?
 		for _ in 0..<20 where recovered == nil {
@@ -110,7 +108,7 @@ final class TransportTests: XCTestCase {
 		await client.close()
 	}
 
-	/// Strict wire types (AIA-0992): text for a typed parameter is refused on the wire, before the
+	/// Strict wire types: text for a typed parameter is refused on the wire, before the
 	/// handler runs; converting `k=v` is the command line's job.
 	func testAStringForATypedParameterIsRejectedOnTheWire() async throws {
 		let endpoint = try await server.start()
@@ -130,7 +128,7 @@ final class TransportTests: XCTestCase {
 		XCTAssertEqual(app.count, 2, "only the natively typed request ran")
 	}
 
-	// MARK: - One controller (AIA-0992)
+	// MARK: - One controller
 
 	func testASecondHelloIsBusyWhileAClientIsConnected() async throws {
 		let endpoint = try await server.start()

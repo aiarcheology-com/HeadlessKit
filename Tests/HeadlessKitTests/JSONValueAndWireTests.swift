@@ -2,8 +2,6 @@
 //  JSONValueAndWireTests.swift
 //  HeadlessKitTests
 //
-//  AIA-0970.
-//
 
 import Foundation
 import XCTest
@@ -137,7 +135,7 @@ final class JSONValueAndWireTests: XCTestCase {
 		XCTAssertEqual(try arguments.string("name"), "7")
 	}
 
-	/// Strict wire types (AIA-0992): the textual forms a command line produces are not converted.
+	/// Strict wire types: the textual forms a command line produces are not converted.
 	func testArgumentsRejectEveryOtherType() {
 		let cases: [(ParameterSpec, JSONValue)] = [
 			(ParameterSpec("count", .integer), "3"),

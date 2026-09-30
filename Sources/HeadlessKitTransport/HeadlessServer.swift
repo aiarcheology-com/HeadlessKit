@@ -2,8 +2,6 @@
 //  HeadlessServer.swift
 //  HeadlessKitTransport
 //
-//  AIA-0970.
-//
 
 // Compiled only into Debug builds and host tools; see "Release footprint" in README.md.
 #if DEBUG || HeadlessHost
@@ -185,7 +183,7 @@ public final class HeadlessServer {
 		connections[ObjectIdentifier(connection)] = nil
 	}
 
-	/// Whether a connection other than `connection` is driving the app (AIA-0992).
+	/// Whether a connection other than `connection` is driving the app.
 	fileprivate func hasController(besides connection: ServerConnection) -> Bool {
 		connections.values.contains { $0 !== connection && $0.isController }
 	}
@@ -204,7 +202,7 @@ private final class Readiness {
 
 /// One client connection: a handshake, then requests answered in order.
 ///
-/// At most one connection is the **controller** (AIA-0992): the one that completed the hello and still
+/// At most one connection is the **controller**: the one that completed the hello and still
 /// reads requests. A read is a render — `state` reconciles the app's gates — so there are no
 /// observer-only connections, and a second hello while there is a controller is refused with `busy`.
 /// A connection that has not sent its hello never holds the slot, so a stalled socket cannot lock the
@@ -339,7 +337,7 @@ private final class ServerConnection {
 		pendingAnswers += 1
 		// Queued in the session now, not once the earlier answers are out: a client that sends several
 		// requests and then stops sending gives up the controller slot at once, and its requests must
-		// still run before the next controller's (AIA-0992).
+		// still run before the next controller's.
 		let answer = Self.enqueue(line, in: server.session)
 		let previous = tail
 		tail = Task { @MainActor [weak self] in

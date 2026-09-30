@@ -2,8 +2,6 @@
 //  TransitionTests.swift
 //  HeadlessKitTests
 //
-//  AIA-0994.
-//
 
 import Foundation
 import XCTest

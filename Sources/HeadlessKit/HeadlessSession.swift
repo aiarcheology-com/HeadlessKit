@@ -2,8 +2,6 @@
 //  HeadlessSession.swift
 //  HeadlessKit
 //
-//  AIA-0970.
-//
 
 // Compiled only into Debug builds and host tools; see "Release footprint" in README.md.
 #if DEBUG || HeadlessHost
@@ -25,14 +23,14 @@ public final class HeadlessSession {
 	public let application: any HeadlessApplication
 	public let defaultWaitTimeout: Duration
 	public let pollInterval: Duration
-	/// Whether an action may also land one move on the app's own past what it declares (AIA-0994).
+	/// Whether an action may also land one move on the app's own past what it declares.
 	public let appMoves: AppMoves
 
 	/// The last command accepted, which the next one waits for.
 	///
 	/// Commands are serialized because an action's handler suspends while its effect completes. Two
 	/// interleaved commands would each see — and report — the other's half-finished state. The
-	/// transport admits one controlling client at a time (AIA-0992); a client that has just given up
+	/// transport admits one controlling client at a time; a client that has just given up
 	/// the slot may still have a command running here, and the next client's commands wait behind it.
 	private var tail: Task<Void, Never>?
 
@@ -63,7 +61,7 @@ public final class HeadlessSession {
 	///
 	/// Synchronous, so the order of calls is the order the commands run in. A transport that queues
 	/// each request as it arrives keeps a client's commands ahead of the next client's, even when the
-	/// first client has already given up the controller slot (AIA-0992).
+	/// first client has already given up the controller slot.
 	public func enqueue(_ request: Request) -> Task<Response, Never> {
 		schedule { session in await session.execute(request) }
 	}
@@ -149,7 +147,7 @@ public final class HeadlessSession {
 		return try await perform(transition, on: screen.route, arguments: Arguments())
 	}
 
-	/// Runs an action and holds it to where it declares it leads (AIA-0994; `AcceptedLandings`).
+	/// Runs an action and holds it to where it declares it leads (`AcceptedLandings`).
 	///
 	/// Landing anywhere else means the adapter and the app disagree about navigation — exactly the
 	/// drift this layer exists to expose — so it fails with `undeclaredTransition` instead of reporting

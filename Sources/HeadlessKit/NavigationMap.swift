@@ -2,8 +2,6 @@
 //  NavigationMap.swift
 //  HeadlessKit
 //
-//  AIA-0982, AIA-0983.
-//
 
 // Compiled only into Debug builds and host tools; see "Release footprint" in README.md.
 #if DEBUG || HeadlessHost
@@ -69,13 +67,13 @@ public struct NavigationMap: Codable, Hashable, Sendable {
 	}
 
 	/// Where `action` from `route` is declared to lead, in declaration order; empty when the map
-	/// declares no edge for it (AIA-0994).
+	/// declares no edge for it.
 	public func targets(of action: String, from route: Route) -> [Route] {
 		declaration(for: route)?.transitions.filter { $0.action == action }.map(\.to) ?? []
 	}
 
 	/// Where the app can move on its own in **one** step from any of `routes`: the targets of their
-	/// action-less edges (AIA-0994).
+	/// action-less edges.
 	public func appMoves(from routes: Set<Route>) -> Set<Route> {
 		Set(self.routes.filter { routes.contains($0.route) }.flatMap { declaration in
 			declaration.transitions.filter { $0.action == nil }.map(\.to)

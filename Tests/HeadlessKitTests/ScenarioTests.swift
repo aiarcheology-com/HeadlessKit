@@ -2,8 +2,6 @@
 //  ScenarioTests.swift
 //  HeadlessKitTests
 //
-//  AIA-0970.
-//
 
 import Foundation
 import XCTest
@@ -183,7 +181,7 @@ final class ScenarioTests: XCTestCase {
 		XCTAssertEqual(launcher.log, ["launch a", "terminate a"])
 	}
 
-	// MARK: - Best-effort teardown (AIA-0974)
+	// MARK: - Best-effort teardown
 
 	func testABestEffortTeardownFailureIsAWarningNotAFailedRun() async throws {
 		let report = try await run(#"""

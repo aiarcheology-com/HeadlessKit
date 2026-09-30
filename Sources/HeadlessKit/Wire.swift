@@ -2,8 +2,6 @@
 //  Wire.swift
 //  HeadlessKit
 //
-//  AIA-0970.
-//
 
 // Compiled only into Debug builds and host tools; see "Release footprint" in README.md.
 #if DEBUG || HeadlessHost
@@ -50,13 +48,13 @@ public struct HeadlessError: Error, Codable, Hashable, Sendable, CustomStringCon
 		public static let invalidArgument = Code(rawValue: "invalidArgument")
 		/// The action ran and failed.
 		public static let actionFailed = Code(rawValue: "actionFailed")
-		/// The action ran, and the app ended up on a route it does not declare (AIA-0994): the adapter
+		/// The action ran, and the app ended up on a route it does not declare: the adapter
 		/// and the app disagree about navigation.
 		public static let undeclaredTransition = Code(rawValue: "undeclaredTransition")
 		public static let timeout = Code(rawValue: "timeout")
 		public static let unauthorized = Code(rawValue: "unauthorized")
 		public static let protocolMismatch = Code(rawValue: "protocolMismatch")
-		/// Another client is driving the app: only one connection may (AIA-0992). Sent in the hello's
+		/// Another client is driving the app: only one connection may. Sent in the hello's
 		/// error line; the connection is then closed.
 		public static let busy = Code(rawValue: "busy")
 	}

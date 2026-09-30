@@ -2,8 +2,6 @@
 //  RouteCheckTests.swift
 //  HeadlessKitTests
 //
-//  AIA-0983.
-//
 
 import Foundation
 import XCTest
@@ -112,7 +110,7 @@ final class RouteCheckTests: XCTestCase {
 		XCTAssertEqual(launcher.sent, [])
 	}
 
-	/// AIA-0990: `notRoute` names a route as `route` does, in `expect` and in a teardown's `unless`,
+	/// `notRoute` names a route as `route` does, in `expect` and in a teardown's `unless`,
 	/// so a misspelling fails the check instead of always holding.
 	func testATypoInNotRouteFailsTheCheckInExpectAndInUnless() async throws {
 		let json = #"""

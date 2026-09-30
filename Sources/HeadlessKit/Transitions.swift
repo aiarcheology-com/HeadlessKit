@@ -2,28 +2,27 @@
 //  Transitions.swift
 //  HeadlessKit
 //
-//  AIA-0994.
-//
 
 // Compiled only into Debug builds and host tools; see "Release footprint" in README.md.
 #if DEBUG || HeadlessHost
 
 import Foundation
 
-/// Whether the session also accepts the app's own moves after an action (AIA-0994).
+/// Whether the session also accepts the app's own moves after an action.
 public enum AppMoves: String, Sendable, CaseIterable {
-	/// An action may land one move on the app's own past where it declares: the paywall arriving
-	/// while `open-drawer` runs, a sync raising a question as a sheet closes.
+	/// An action may land one move on the app's own past where it declares: a prompt the app
+	/// raises on its own while the action runs, say, or a screen that gives way as a sheet closes.
 	case oneHop
 	/// Only what the action declares. For auditing a map: every failure is then a missing
 	/// declaration or a race the one hop would have absorbed.
 	case off
 }
 
-/// The routes an action may land on, by the rule in `specification/HEADLESS.md` (AIA-0994).
+/// The routes an action may land on.
 ///
 /// Let hop1(S) be the targets of the map's action-less edges out of the routes in S — **one** hop:
-/// a transitive closure would accept `drawer.close` doing nothing, via home → paywall → drawer.
+/// a transitive closure would accept a `close` that did nothing, by way of a chain of the app's own
+/// moves back to where it started.
 /// 1. The action declares `navigatesTo` t: {t} ∪ hop1({t}), minus the origin.
 /// 2. Otherwise the map declares edges for (origin, action): their targets ∪ hop1(targets), minus the
 ///    origin.

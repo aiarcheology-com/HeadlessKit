@@ -2,8 +2,6 @@
 //  NavigationMapTests.swift
 //  HeadlessKitTests
 //
-//  AIA-0982, AIA-0983.
-//
 
 import Foundation
 import XCTest

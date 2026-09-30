@@ -2,8 +2,6 @@
 //  ScenarioUnlessTests.swift
 //  HeadlessKitTests
 //
-//  AIA-0990.
-//
 
 import Foundation
 import XCTest

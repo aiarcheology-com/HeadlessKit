@@ -2,8 +2,6 @@
 //  Arguments.swift
 //  HeadlessKit
 //
-//  AIA-0970.
-//
 
 // Compiled only into Debug builds and host tools; see "Release footprint" in README.md.
 #if DEBUG || HeadlessHost
@@ -51,10 +49,10 @@ public struct Arguments: Sendable, Equatable {
 		HeadlessError(.invalidArgument, "'\(name)' must be \(kind)")
 	}
 
-	/// Validates raw client arguments against `parameters`. Types are strict (AIA-0992): each value
+	/// Validates raw client arguments against `parameters`. Types are strict: each value
 	/// must already be the declared JSON type — a string for `string`, an integral number for
 	/// `integer`, a finite number for `number`, a boolean for `boolean`. Converting command-line text
-	/// is the command line's job (ProjectTool's `exec` reads the declared types first), not the
+	/// is the command line's job (it can read the declared types first), not the
 	/// protocol's: `"3"` for an integer is rejected, as is `7` for a string.
 	///
 	/// - Parameter subject: names the action or condition in error messages.

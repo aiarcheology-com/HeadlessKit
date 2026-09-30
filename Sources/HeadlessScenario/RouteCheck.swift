@@ -2,8 +2,6 @@
 //  RouteCheck.swift
 //  HeadlessScenario
 //
-//  AIA-0983.
-//
 
 // Compiled only into Debug builds and host tools; see "Release footprint" in README.md.
 #if DEBUG || HeadlessHost
