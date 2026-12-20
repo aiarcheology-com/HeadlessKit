@@ -65,9 +65,12 @@ enum HeadlessSimulatorTemplates {
 
 		/// Drops every record of `udid`.
 		func forget(_ udid: String) {
-			for kind in Kind.allCases {
-				if let file = file(kind, udid) { try? FileManager.default.removeItem(at: file) }
-			}
+			for kind in Kind.allCases { forget(kind, udid) }
+		}
+
+		/// Drops `udid`'s record of `kind` alone.
+		func forget(_ kind: Kind, _ udid: String) {
+			if let file = file(kind, udid) { try? FileManager.default.removeItem(at: file) }
 		}
 
 		/// The record's file; nil unless `udid` is a UUID, so a record is never written elsewhere.

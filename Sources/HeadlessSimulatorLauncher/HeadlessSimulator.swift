@@ -1130,8 +1130,12 @@ struct HeadlessSimulator: Sendable {
 			if listed.contains(where: { $0.device.udid == udid && $0.device.name == name }) {
 				_ = try? simctl(["shutdown", udid])
 				guard (try? simctl(["delete", udid])) != nil else { continue }
+				records.forget(udid)
+			} else {
+				// No longer under its staging name: only this record goes. A clone that has since
+				// taken the installation's name keeps its `promoting` record for cleanup to settle.
+				records.forget(.staging, udid)
 			}
-			records.forget(udid)
 		}
 	}
 
