@@ -3,7 +3,7 @@
 //  HeadlessKitTests
 //
 
-#if canImport(Network)
+#if os(macOS) && canImport(Network)
 import Foundation
 import XCTest
 import HeadlessKit
