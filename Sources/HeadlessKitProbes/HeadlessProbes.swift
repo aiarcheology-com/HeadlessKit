@@ -301,16 +301,19 @@ public final class HeadlessProbeApplication: HeadlessApplication {
 		if probeRoute == nil, probes.isEmpty, let adapterScreen { return adapterScreen }
 		let route = probeRoute ?? adapterScreen?.route ?? Self.defaultRoute
 
-		var state: [String: JSONValue] = [:]
+		var snapshot: JSONValue = .object([:])
+		var fields: [String: JSONValue]?
 		var actions: [HeadlessAction] = []
 		if let adapterScreen, adapterScreen.route == route {
-			state = adapterScreen.state().objectValue ?? [:]
+			snapshot = adapterScreen.state()
 			actions = adapterScreen.actions()
 		}
 		for (token, probe) in probes {
 			switch probe {
 			case .state(let key, let box):
-				state[key] = box.read()
+				// Only a state probe needs an object. Routes and actions preserve any JSON value.
+				if fields == nil { fields = snapshot.objectValue ?? [:] }
+				fields?[key] = box.read()
 				if let kind = box.kind, box.write != nil {
 					guard box.isEnabled else {
 						actions.removeAll { $0.name == "set-\(key)" }
@@ -335,7 +338,7 @@ public final class HeadlessProbeApplication: HeadlessApplication {
 				})
 			}
 		}
-		return HeadlessProbeScreen(route: route, snapshot: .object(state), offered: Self.lastOfEachName(actions))
+		return HeadlessProbeScreen(route: route, snapshot: fields.map(JSONValue.object) ?? snapshot, offered: Self.lastOfEachName(actions))
 	}
 
 	/// One action per name, the last one offered: a probe wins over the adapter, and a later view

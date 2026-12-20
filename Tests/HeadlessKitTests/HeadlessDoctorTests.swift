@@ -223,6 +223,25 @@ final class HeadlessDoctorTests: XCTestCase {
 		XCTAssertTrue(HeadlessToolCommand.usage(invocation: "headless", upOptions: []).contains("  doctor  "))
 	}
 
+	func testBuildIgnoreRespectsGitScopeInheritanceAndNegation() throws {
+		let root = FileManager.default.temporaryDirectory.appendingPathComponent("doctor-\(UUID().uuidString)")
+		let app = root.appendingPathComponent("App")
+		try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+		defer { try? FileManager.default.removeItem(at: root) }
+		let processes = SystemProcesses()
+		_ = try processes.run(executable: "/usr/bin/git", arguments: ["-C", root.path, "init", "-q"])
+		let doctor = HeadlessDoctor(directory: app, processes: processes, project: .failure(HeadlessUsageError("no project")))
+		let parent = root.appendingPathComponent(".gitignore")
+		let local = app.appendingPathComponent(".gitignore")
+		try "/.build/\n".write(to: parent, atomically: true, encoding: .utf8)
+		XCTAssertEqual(doctor.gitignore().count, 1)
+		try ".build/\n".write(to: parent, atomically: true, encoding: .utf8)
+		try "other/\n".write(to: local, atomically: true, encoding: .utf8)
+		XCTAssertTrue(doctor.gitignore().isEmpty)
+		try ".build/\n!.build/\n".write(to: local, atomically: true, encoding: .utf8)
+		XCTAssertEqual(doctor.gitignore().count, 1)
+	}
+
 	func testReportsEveryFindingAndFailsOnAProblem() throws {
 		let directory = FileManager.default.temporaryDirectory.appendingPathComponent("doctor-\(UUID().uuidString)", isDirectory: true)
 		try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

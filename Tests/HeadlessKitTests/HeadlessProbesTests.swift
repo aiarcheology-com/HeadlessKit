@@ -160,11 +160,13 @@ final class HeadlessProbesTests: XCTestCase {
 
 	final class Adapter: HeadlessApplication {
 		var route: Route = "list"
-		func currentScreen() -> any HeadlessScreen { Screen(route: route) }
+		var snapshot: JSONValue = ["count": 1, "source": "adapter"]
+		func currentScreen() -> any HeadlessScreen { Screen(route: route, snapshot: snapshot) }
 
 		struct Screen: HeadlessScreen {
 			let route: Route
-			func state() -> JSONValue { ["count": 1, "source": "adapter"] }
+			let snapshot: JSONValue
+			func state() -> JSONValue { snapshot }
 			func actions() -> [HeadlessAction] {
 				[
 					HeadlessAction("refresh", summary: "Reload.") { _ in nil },
@@ -178,6 +180,23 @@ final class HeadlessProbesTests: XCTestCase {
 		let application = HeadlessProbeApplication(registry: HeadlessProbeRegistry(), fallback: Adapter())
 		XCTAssertEqual(screen(application).route, "list")
 		XCTAssertEqual(screen(application).actions, ["refresh", "submit"])
+	}
+
+	func testRouteAndActionProbesKeepNonObjectAdapterState() {
+		let registry = HeadlessProbeRegistry()
+		let adapter = Adapter()
+		adapter.snapshot = .array([1, 2])
+		let app = HeadlessProbeApplication(registry: registry, fallback: adapter)
+		let route = UUID()
+		registry.addRoute(route, "list")
+		XCTAssertEqual(app.currentScreen().state(), adapter.snapshot)
+		let action = HeadlessProbeBox()
+		action.perform = {}
+		registry.add(action.token, .action(name: "save", summary: "Save.", leadsTo: [], box: action), route: route)
+		XCTAssertEqual(app.currentScreen().state(), adapter.snapshot)
+		let note = box("note")
+		registry.add(note.token, .state(key: "text", box: note), route: route)
+		XCTAssertEqual(app.currentScreen().state(), ["text": "note"])
 	}
 
 	func testProbesMergeIntoTheAdaptersScreenOnTheSameRoute() {

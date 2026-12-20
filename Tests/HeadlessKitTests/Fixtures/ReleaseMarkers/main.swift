@@ -3,7 +3,13 @@ import SwiftUI
 
 @MainActor func unexpected<T>() -> T { fatalError("A Release marker evaluated an argument") }
 
-@MainActor func checkMarkers() {
+@MainActor func throwingArgument<T>() throws -> T { unexpected() }
+
+@MainActor func checkMarkers() throws {
+    _ = try Text("Example")
+        .headlessState("snapshot", encoding: throwingArgument() as [Int])
+        .headlessAction("noop", summary: throwingArgument()) { }
+        .headlessRoute(throwingArgument())
     _ = Text("Example")
         .headlessState(unexpected(), unexpected() as Int)
         .headlessState("values", encoding: unexpected() as [Int])
@@ -13,4 +19,4 @@ import SwiftUI
         .headlessRoute(unexpected())
 }
 
-MainActor.assumeIsolated { checkMarkers() }
+try MainActor.assumeIsolated { try checkMarkers() }

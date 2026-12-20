@@ -596,7 +596,7 @@ struct HeadlessSimulator: Sendable {
 	}
 
 	/// A device a failure left under this installation's name before the session could record it:
-	/// an original whose ownership record could not be restored (`original`), or a new device's
+	/// an original while ownership moves to its replacement (`original`), or a new device's
 	/// clone whose naming could not be confirmed (`promoting`). Recorded by UDID and name, and owned
 	/// as if the session's record named it, by the next launch and by cleanup alike.
 	private func isRecovered(_ udid: String?) -> Bool {
@@ -718,7 +718,8 @@ struct HeadlessSimulator: Sendable {
 		if let device {
 			// Recovered: the session's record names it again.
 			if isRecovered(device.udid) {
-				if environment.automaticSession || owner != nil, let file = ownershipFile {
+				// A retry can name the original automatic session by UUID.
+				if let file = ownershipFile {
 					try HeadlessEndpoint.writeOwnerOnly(Data(device.udid.utf8), to: file)
 				}
 				templateRecords.forget(device.udid)
@@ -732,7 +733,7 @@ struct HeadlessSimulator: Sendable {
 		if environment.simulatorTemplates {
 			// Cloned under a staging name and verified before it takes the installation's name, so an
 			// uncertain clone never leaves a second device under it.
-			if let staged = stagedClone(runtime: choice.runtimeIdentifier, deviceType: choice.deviceTypeIdentifier) {
+			if let staged = try stagedClone(runtime: choice.runtimeIdentifier, deviceType: choice.deviceTypeIdentifier) {
 				clone = try promote(staged)
 			}
 			if clone == nil, try namedDevices().contains(where: { $0.isAvailable != false }) {
@@ -744,12 +745,19 @@ struct HeadlessSimulator: Sendable {
 			do {
 				try HeadlessEndpoint.writeOwnerOnly(Data(udid.utf8), to: file)
 			} catch {
-				// The create result is the only ownership proof until the record is published.
-				do { try simctl(["delete", udid]) }
-				catch { environment.writeError("Could not roll back \(deviceName) (\(udid)): \(error)") }
+				if let clone {
+					// Keep the promotion record if cleanup must retry this deletion.
+					if !discardClone((clone, deviceName)) {
+						environment.writeError("Could not roll back \(deviceName) (\(clone))")
+					}
+				} else {
+					do { try simctl(["delete", udid]) }
+					catch { environment.writeError("Could not roll back \(deviceName) (\(udid)): \(error)") }
+				}
 				throw error
 			}
 		}
+		if let clone { templateRecords.forget(clone) }
 		environment.writeError(clone == nil ? "Created \(deviceName) (\(udid))" : "Created \(deviceName) (\(udid)) from a template")
 		return (udid, nil, clone != nil)
 	}
@@ -940,35 +948,53 @@ struct HeadlessSimulator: Sendable {
 	private func promote(_ staged: (udid: String, name: String)) throws -> String? {
 		let collision = Failure(description: "a device named \(deviceName) appeared while it was being created; it was left alone, delete it and run again")
 		guard try namedDevices().allSatisfy({ $0.isAvailable == false }) else {
-			discardStaged(staged)
+			discardClone(staged)
 			throw collision
 		}
-		// Recorded under the name it is about to take: the staging record stops matching at the
-		// rename, and this one lets the next launch or cleanup settle a naming it could not confirm.
-		try? templateRecords.mark(.promoting, staged.udid, name: deviceName)
+		guard recordPromotion(staged) else { return nil }
 		do {
 			try simctl(["rename", staged.udid, deviceName])
 		} catch {
-			discardStaged(staged)
+			discardClone(staged)
 			return nil
 		}
-		guard let listed = listedRetrying() else {
-			throw Failure(description: "could not confirm \(deviceName) after naming its new clone \(staged.udid); it is recorded, and the next launch or cleanup settles it")
+		try confirmPromotion(staged.udid)
+		return staged.udid
+	}
+
+	/// Both names must be recoverable across the rename. For replacements, do this before
+	/// deleting the old device so a write failure can still fall back to erasing it.
+	private func recordPromotion(_ staged: (udid: String, name: String)) -> Bool {
+		do {
+			try templateRecords.mark(.promoting, staged.udid, name: deviceName)
+			return true
+		} catch {
+			discardClone(staged)
+			environment.writeError("Could not record promotion of \(staged.name): \(error)")
+			return false
 		}
-		let holders = listed.filter { $0.device.name == deviceName && $0.device.isAvailable != false }.map(\.device.udid)
-		switch (holders.contains(staged.udid), holders.count) {
-		case (true, 1):
-			templateRecords.forget(staged.udid)
-			return staged.udid
-		case (true, _):
-			// A confirmed duplicate: ours by UDID and name. The other holder is never touched.
-			_ = try? simctl(["shutdown", staged.udid])
-			if (try? simctl(["delete", staged.udid])) != nil { templateRecords.forget(staged.udid) }
-			throw collision
-		default:
-			// Renamed or removed outside the tool: no longer under our name, so never touched again.
-			templateRecords.forget(staged.udid)
-			throw Failure(description: "the new clone \(staged.udid) was renamed or removed outside the tool before it was used; it was left alone, run again")
+	}
+
+	/// The caller retires the records only after session ownership is also established.
+	private func confirmPromotion(_ udid: String) throws {
+		guard let listed = listedRetrying() else {
+			throw Failure(description: "could not confirm \(deviceName) after naming its new clone \(udid); it is recorded, and the next launch or cleanup settles it")
+		}
+		guard let device = listed.first(where: { $0.device.udid == udid })?.device else {
+			// A stale listing can omit a new clone. Keep the records for recovery.
+			throw Failure(description: "could not find clone \(udid) after renaming it to \(deviceName)")
+		}
+		guard device.name == deviceName else {
+			templateRecords.forget(udid)
+			throw Failure(description: "clone \(udid) was renamed outside the tool and was left alone")
+		}
+		guard device.isAvailable != false else {
+			discardClone((udid, deviceName))
+			throw Failure(description: "clone \(udid) is unavailable after renaming it to \(deviceName)")
+		}
+		if listed.contains(where: { $0.device.name == deviceName && $0.device.udid != udid && $0.device.isAvailable != false }) {
+			discardClone((udid, deviceName))
+			throw Failure(description: "several simulators are named \(deviceName). The other devices were left alone.")
 		}
 	}
 
@@ -1026,39 +1052,53 @@ struct HeadlessSimulator: Sendable {
 	/// staging record is kept until it takes the installation's name or is deleted. Nil, with a
 	/// note, when the template cannot be had or the clone cannot be verified; a verified clone that
 	/// is unusable is deleted, an unverified one is never touched.
-	private func stagedClone(runtime: String, deviceType: String) -> (udid: String, name: String)? {
+	private func stagedClone(runtime: String, deviceType: String) throws -> (udid: String, name: String)? {
 		let staging = "\(deviceName).next.\(UUID().uuidString.prefix(8).lowercased())"
+		let clone: String
 		do {
 			let templateName = HeadlessSimulatorTemplates.name(prefix: basePrefix, runtime: runtime, deviceType: deviceType)
 			let lock = try HeadlessSimulatorTemplates.Lock(templateName, directory: environment.simulatorTemplateDirectory)
 			let template = try readyTemplate(runtime: runtime, deviceType: deviceType, lock: lock)
-			let clone = try Self.deviceID(simctl(["clone", template, staging]))
+			clone = try withExtendedLifetime(lock) { try Self.deviceID(simctl(["clone", template, staging])) }
 			guard clone != template else { throw Failure(description: "simctl clone printed the template's own UDID") }
-			// Recorded at once: cleanup acts on it only while the listing shows this UDID under this
-			// unique name, so a clone that cannot be verified now is still recovered later.
-			try? templateRecords.mark(.staging, clone, name: staging)
-			guard let listed = listedClone(clone, name: staging, runtime: runtime, deviceType: deviceType) else {
-				// Not deleted: a UDID the listing does not show as this clone may be anyone's device.
-				throw Failure(description: "the clone \(clone) is not listed as \(staging)")
-			}
-			guard listed.isAvailable != false else {
-				discardStaged((clone, staging))
-				throw Failure(description: "the clone \(clone) is not available")
-			}
-			return (clone, staging)
 		} catch {
 			environment.writeError("Simulator template unavailable (\(error)); preparing \(deviceName) as before")
 			return nil
 		}
+
+		let staged = (udid: clone, name: staging)
+		do {
+			try templateRecords.mark(.staging, clone, name: staging)
+		} catch {
+			// Without a record, a later cleanup cannot recover this device. Never silently
+			// allocate another one when we cannot confirm the first one's removal.
+			guard discardClone(staged) else {
+				throw Failure(description: "could not record or remove staging clone \(staging) (\(clone)): \(error)")
+			}
+			environment.writeError("Could not record \(staging) (\(error)); removed the clone")
+			return nil
+		}
+		guard let listed = listedClone(clone, name: staging, runtime: runtime, deviceType: deviceType) else {
+			environment.writeError("Could not verify \(staging) (\(clone)); keeping its record for cleanup")
+			return nil
+		}
+		guard listed.isAvailable != false else {
+			discardClone(staged)
+			environment.writeError("Simulator clone \(clone) is unavailable")
+			return nil
+		}
+		return staged
 	}
 
-	/// Deletes a staging clone this tool made, once the listing still shows its UDID under its
-	/// staging name; its record goes only when it is gone.
-	private func discardStaged(_ staged: (udid: String, name: String)) {
-		guard let listed = try? listedDevices(),
-			  listed.contains(where: { $0.device.udid == staged.udid && $0.device.name == staged.name }) else { return }
-		_ = try? simctl(["shutdown", staged.udid])
-		if (try? simctl(["delete", staged.udid])) != nil { templateRecords.forget(staged.udid) }
+	/// Roll back a clone only while its UDID and expected name still match.
+	@discardableResult
+	private func discardClone(_ clone: (udid: String, name: String)) -> Bool {
+		guard let listed = listedRetrying(),
+			  listed.contains(where: { $0.device.udid == clone.udid && $0.device.name == clone.name }) else { return false }
+		_ = try? simctl(["shutdown", clone.udid])
+		guard (try? simctl(["delete", clone.udid])) != nil else { return false }
+		templateRecords.forget(clone.udid)
+		return true
 	}
 
 	/// A fresh launch's device: a new clone of the template for the device's own runtime and type,
@@ -1076,20 +1116,23 @@ struct HeadlessSimulator: Sendable {
 			  let entry = listed.first(where: { $0.device.udid == udid }),
 			  let deviceType = entry.device.deviceTypeIdentifier else { return nil }
 		removeRecordedStaging(listed)
-		guard let staged = stagedClone(runtime: entry.runtime, deviceType: deviceType) else { return nil }
+		guard let staged = try stagedClone(runtime: entry.runtime, deviceType: deviceType) else { return nil }
 		// Preparing a template can take a minute, and Xcode or `simctl` may change devices meanwhile:
 		// the name must still identify exactly the device this launch found.
 		let holders = (try? listedDevices().filter { $0.device.name == deviceName && $0.device.isAvailable != false }) ?? []
 		guard holders.count == 1, holders[0].device.udid == udid else {
-			discardStaged(staged)
+			discardClone(staged)
 			throw Failure(description: "\(deviceName) changed while its fresh clone was prepared (renamed, deleted or duplicated outside the tool); nothing was deleted or erased")
 		}
+		guard recordPromotion(staged) else { return nil }
 		let ownership = (environment.automaticSession || recordedUDID != nil) ? ownershipFile : nil
 		if let ownership {
 			do {
+				// A crash after transferring ownership must leave the original recoverable.
+				try templateRecords.mark(.original, udid, name: deviceName)
 				try HeadlessEndpoint.writeOwnerOnly(Data(staged.udid.utf8), to: ownership)
 			} catch {
-				discardStaged(staged)
+				discardClone(staged)
 				environment.writeError("Could not record \(deviceName)'s replacement (\(error)); erasing it instead")
 				return nil
 			}
@@ -1097,27 +1140,28 @@ struct HeadlessSimulator: Sendable {
 		do {
 			_ = try? simctl(["shutdown", udid]) // Already shut down is fine.
 			try simctl(["delete", udid])
+			if ownership != nil { templateRecords.forget(.original, udid) }
 		} catch {
 			if let ownership {
 				do {
 					try HeadlessEndpoint.writeOwnerOnly(Data(udid.utf8), to: ownership)
+					templateRecords.forget(.original, udid)
 				} catch let restore {
-					// The record names a clone about to go: the device is recorded for recovery instead.
-					try? templateRecords.mark(.original, udid, name: deviceName)
-					discardStaged(staged)
+					discardClone(staged)
 					throw Failure(description: "could not delete \(deviceName) (\(error)) nor hand its session record back (\(restore)); it is kept, and the next launch or cleanup recovers it")
 				}
 			}
-			discardStaged(staged)
+			discardClone(staged)
 			environment.writeError("Could not replace \(deviceName) (\(error)); erasing it instead")
 			return nil
 		}
 		do {
 			try simctl(["rename", staged.udid, deviceName])
 		} catch {
-			discardStaged(staged)
+			discardClone(staged)
 			throw Failure(description: "could not give \(deviceName)'s name to its fresh clone after deleting it: \(error); the next run creates it again")
 		}
+		try confirmPromotion(staged.udid)
 		templateRecords.forget(staged.udid)
 		return staged.udid
 	}

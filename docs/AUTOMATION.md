@@ -60,23 +60,24 @@ wait for each other while it is prepared.
 template's name, several devices under one, or a recorded template of another runtime or type is
 left alone, and the device is created or erased as without templates.
 
-Every clone, a new device's too, is made under a unique staging name, recorded as soon as
-`simctl` prints its UDID, and checked in the listing (its UDID, name, runtime and type, and that it
-is available; the lookup is retried a few times) before it takes the installation's name. A clone
-that cannot be checked is not deleted then, but a disposable session's cleanup removes it by its
-record; one that is checked but unusable is deleted. A new device's clone takes the name only
-while no other device holds it, checked before and after the rename. It is recorded under that
-name first, so a naming that cannot be confirmed (the listing fails) is settled by the next launch
-or by a disposable session's cleanup. If another device appears under the name, the clone is
-deleted, by its UDID and the name both confirmed, and the other device is left alone; if the clone
-itself was renamed outside the tool, it is left alone and no longer recorded. Either way the run
-stops with an error.
+The launcher gives each clone a unique staging name and records the UDID returned by
+`simctl`. It checks the clone's name, runtime, device type and availability before use.
+If it cannot save the staging record, it must confirm removal of the clone before falling
+back. Otherwise it stops and reports the name and UDID for manual inspection.
+
+For both new and replacement devices, the launcher records the intended name before renaming
+the clone. It checks that the clone is the only available device with that name afterwards.
+If the name collides, the launcher removes only its own verified clone. If another tool
+renamed the clone, the launcher leaves it alone. Both cases stop the launch. If the listing
+fails, the next launch or automatic cleanup can use the recovery record. The launcher keeps
+that record until it confirms the rename and saves any required session ownership file.
 
 **A fresh launch replaces the device instead of erasing it.** Once the clone is checked, the name
 must still identify exactly the device the launch found; if it was renamed, deleted or duplicated
 meanwhile, the clone is deleted and the launch stops with an error, deleting and erasing nothing.
-A session's ownership record then names the clone; only then is the used device deleted and the
-clone renamed. Until the delete, any failure deletes the clone and leaves the used device in
+The launcher records the original device for recovery before transferring session ownership to
+the clone. It removes that record after deleting the original or restoring its ownership.
+Until the delete, any failure deletes the clone and leaves the used device in
 place, erased as before, but only once the name is confirmed to still identify exactly that
 device: if it changed, nothing is erased and the launch stops with an error. If the record cannot
 be handed back to the used device either, the device is recorded for recovery, the launch stops
