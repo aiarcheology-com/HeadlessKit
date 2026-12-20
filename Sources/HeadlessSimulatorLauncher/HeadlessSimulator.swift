@@ -1142,8 +1142,8 @@ struct HeadlessSimulator: Sendable {
 				do {
 					try HeadlessEndpoint.writeOwnerOnly(Data(udid.utf8), to: ownership)
 				} catch let restore {
-					// The record names a clone about to go: the device is recorded for recovery instead.
-					discardClone(staged)
+					// Record the original before clone cleanup, which can itself be interrupted.
+					defer { discardClone(staged) }
 					do { try templateRecords.mark(.original, udid, name: deviceName) }
 					catch { throw Failure(description: "could not restore ownership or record recovery for \(deviceName) (\(udid)): \(error)") }
 					throw Failure(description: "could not delete \(deviceName) (\(error)) nor hand its session record back (\(restore)); it is kept, and the next launch or cleanup recovers it")

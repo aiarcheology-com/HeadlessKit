@@ -30,6 +30,7 @@ private final class FakeSimulators: @unchecked Sendable {
 	/// Devices whose `delete` fails, and what else happens when it does.
 	var refuseDelete: Set<String> = []
 	var onRefusedDelete: (() -> Void)?
+	var beforeDelete: (() -> Void)?
 	/// A clone is listed, but not available.
 	var cloneUnavailable = false
 	/// How many listings to fail right after a clone.
@@ -119,6 +120,7 @@ private final class FakeSimulators: @unchecked Sendable {
 					onRefusedDelete?()
 					throw Refused()
 				}
+				beforeDelete?()
 				guard devices.removeValue(forKey: target) != nil else { throw Refused() }
 			case "rename":
 				guard refuseRename == false, devices[target] != nil else { throw Refused() }
@@ -444,7 +446,11 @@ final class HeadlessSimulatorTemplateTests: XCTestCase {
 			try? FileManager.default.removeItem(at: file)
 			try? FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
 		}
+		simulators.beforeDelete = { [records, name = a.deviceName] in
+			XCTAssertTrue(records.has(.original, used, name: name), "recoverable before deleting the clone")
+		}
 		XCTAssertThrowsError(try a.replaceWithFreshClone(used))
+		simulators.beforeDelete = nil
 		XCTAssertNotNil(simulators.device(used), "kept")
 		XCTAssertTrue(records.has(.original, used, name: a.deviceName), "recorded for recovery")
 		XCTAssertFalse(simulators.allNames.contains { $0.contains(".next.") })
@@ -527,6 +533,24 @@ final class HeadlessSimulatorTemplateTests: XCTestCase {
 		a.cleanUpAutomaticDevice()
 		XCTAssertNil(simulators.device(used), "removed by its recovery record")
 		XCTAssertFalse(records.has(.original, used, name: a.deviceName))
+	}
+
+	func testFailedRecoveryRecordStillRollsBackTheClone() throws {
+		let sims = FakeSimulators()
+		let (a, file) = try automatic(sims)
+		let used = try a.buildDestination()
+		let recovery = records.directory.appendingPathComponent("\(HeadlessSimulatorTemplates.Records.Kind.original.rawValue)-\(used)")
+		try FileManager.default.createDirectory(at: recovery, withIntermediateDirectories: false)
+		sims.refuseDelete = [used]
+		sims.onRefusedDelete = {
+			try? FileManager.default.removeItem(at: file)
+			try? FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+		}
+		XCTAssertThrowsError(try a.replaceWithFreshClone(used)) { error in
+			XCTAssertTrue(String(describing: error).contains("could not restore ownership or record recovery"))
+		}
+		XCTAssertNotNil(sims.device(used))
+		XCTAssertFalse(sims.allNames.contains { $0.contains(".next.") })
 	}
 
 	/// Block an atomic record write by putting a directory at its destination.
