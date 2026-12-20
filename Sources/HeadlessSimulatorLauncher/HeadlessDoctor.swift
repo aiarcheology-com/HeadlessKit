@@ -179,7 +179,14 @@ struct HeadlessDoctor {
 			}
 			var found: [Finding] = [.ok("\(HeadlessProjectFile.fileName) reads; the tool's devices are named \(project.devicePrefix)<installation>")]
 			if let data = try? processes.run(executable: "/usr/bin/xcrun", arguments: ["simctl", "list", "devices", "-j"]) {
-				let names = Self.deviceNames(data).filter { HeadlessSimulator.isToolDevice(named: $0, prefix: project.devicePrefix) }
+				let tools = Self.deviceNames(data).filter { HeadlessSimulator.isToolDevice(named: $0, prefix: project.devicePrefix) }
+				// Templates are cloned from, never erased: listed apart.
+				let isTemplate = { (name: String) in name.dropFirst(project.devicePrefix.count).hasPrefix("template.") }
+				let names = tools.filter { isTemplate($0) == false }
+				let templates = tools.filter(isTemplate)
+				if templates.isEmpty == false {
+					found.append(.ok("simulator templates, which new devices are cloned from: " + templates.joined(separator: ", ")))
+				}
 				if names.isEmpty == false {
 					found.append(.ok("existing devices under that prefix, which test and reset erase: " + names.joined(separator: ", ")))
 				}

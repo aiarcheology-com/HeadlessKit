@@ -120,8 +120,11 @@ swift run --package-path .build/HeadlessKit headless test
 devices and touches no other. A device it creates is an iPhone, never an iPad: on the newest
 installed iOS runtime the active Xcode's SDK can drive, the iPhone model that needs the newest
 runtime. `headless.json` has no key for it, but the tool uses a device of that name when one
-exists, and erases it without replacing it. For an iPad layout, create it first:
-`xcrun simctl create headlesskit-counter-a <an iPad device type>`.
+exists. For an iPad layout, create it first:
+`xcrun simctl create headlesskit-counter-a <an iPad device type>`. A fresh launch then replaces it
+with a clone of the same runtime and device type, a new device with a new UDID
+([Simulator templates](AUTOMATION.md#simulator-templates)). With
+`HEADLESS_SIMULATOR_TEMPLATES=0` the tool erases it in place and keeps its UDID.
 
 ## Install
 
