@@ -529,6 +529,108 @@ final class HeadlessSimulatorTemplateTests: XCTestCase {
 		XCTAssertFalse(records.has(.original, used, name: a.deviceName))
 	}
 
+	/// Block an atomic record write by putting a directory at its destination.
+	private func blockRecord(_ kind: HeadlessSimulatorTemplates.Records.Kind, in simulators: FakeSimulators) {
+		let directory = records.directory
+		simulators.cloneHook = { devices in
+			for (id, device) in devices where device.name.contains(".next.") {
+				let destination = directory.appendingPathComponent("\(kind.rawValue)-\(id)")
+				do { try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false) }
+				catch { XCTFail("Could not block record write: \(error)") }
+			}
+		}
+	}
+
+	func testPromotionNeedsARecordBeforeRenaming() throws {
+		let sims = FakeSimulators()
+		blockRecord(.promoting, in: sims)
+		let a = try simulator("a", sims)
+		let id = try a.buildDestination()
+		XCTAssertFalse(sims.wasCloned(id))
+		XCTAssertEqual(sims.allNames, ["headless-a", templateName])
+	}
+
+	func testUnrecordedStagingCloneIsDiscardedBeforeFallback() throws {
+		let sims = FakeSimulators()
+		blockRecord(.staging, in: sims)
+		let id = try simulator("a", sims).buildDestination()
+		XCTAssertFalse(sims.wasCloned(id))
+		XCTAssertEqual(sims.allNames, ["headless-a", templateName])
+	}
+
+	func testUnrecordedCloneThatCannotBeCheckedStopsAllocation() throws {
+		let sims = FakeSimulators()
+		blockRecord(.staging, in: sims)
+		sims.failListingsAfterClone = 3
+		XCTAssertThrowsError(try simulator("a", sims).buildDestination()) { error in
+			XCTAssertTrue(String(describing: error).contains("headless-a.next."))
+		}
+		XCTAssertTrue(sims.udids(named: "headless-a").isEmpty)
+	}
+
+	func testFailedOwnershipAndDeleteStillAllowAutomaticCleanup() throws {
+		let sims = FakeSimulators()
+		let (a, file) = try automatic(sims)
+		try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+		sims.cloneHook = { [weak sims] devices in
+			sims?.refuseDelete = Set(devices.keys)
+		}
+		XCTAssertThrowsError(try a.buildDestination())
+		let id = try XCTUnwrap(sims.udids(named: a.deviceName).first)
+		XCTAssertTrue(records.has(.promoting, id, name: a.deviceName))
+		sims.refuseDelete = []
+		try FileManager.default.removeItem(at: file)
+		a.cleanUpAutomaticDevice()
+		XCTAssertNil(sims.device(id))
+		XCTAssertTrue(records.all(.promoting).isEmpty)
+	}
+
+	func testReplacementRenamedOutsideTheToolStopsLaunch() throws {
+		let sims = FakeSimulators()
+		sims.add("headless-a", udid: "USED")
+		sims.renameHook = { devices in
+			for (id, device) in devices where device.name == "headless-a" { devices[id]?.name = "Personal" }
+		}
+		XCTAssertThrowsError(try simulator("a", sims).freshen("USED", cloned: false))
+		XCTAssertEqual(sims.udids(named: "Personal").count, 1)
+		XCTAssertTrue(sims.erases().isEmpty)
+	}
+
+	func testReplacementCollisionAfterRenameOnlyRemovesOurClone() throws {
+		let sims = FakeSimulators()
+		sims.add("headless-a", udid: "USED")
+		sims.renameHook = { devices in
+			devices["ARRIVAL"] = FakeSimulators.Device(name: "headless-a", deviceType: "D-phone", runtime: "R-27")
+		}
+		XCTAssertThrowsError(try simulator("a", sims).freshen("USED", cloned: false))
+		XCTAssertEqual(sims.udids(named: "headless-a"), ["ARRIVAL"])
+		XCTAssertTrue(sims.erases().isEmpty)
+	}
+
+	func testReplacementUnavailableAfterRenameStopsLaunch() throws {
+		let sims = FakeSimulators()
+		sims.add("headless-a", udid: "USED")
+		sims.renameHook = { devices in
+			for (id, device) in devices where device.name == "headless-a" { devices[id]?.isAvailable = false }
+		}
+		XCTAssertThrowsError(try simulator("a", sims).freshen("USED", cloned: false))
+		XCTAssertTrue(sims.udids(named: "headless-a").isEmpty)
+		XCTAssertTrue(sims.erases().isEmpty)
+	}
+
+	func testUnconfirmedReplacementKeepsRecoveryUntilCleanup() throws {
+		let sims = FakeSimulators()
+		let (a, _) = try automatic(sims)
+		let original = try a.buildDestination()
+		sims.renameHook = { [weak sims] _ in sims?.failListingsAfterRename = 3 }
+		XCTAssertThrowsError(try a.replaceWithFreshClone(original))
+		let id = try XCTUnwrap(sims.udids(named: a.deviceName).first)
+		XCTAssertTrue(records.has(.promoting, id, name: a.deviceName))
+		a.cleanUpAutomaticDevice()
+		XCTAssertNil(sims.device(id))
+		XCTAssertTrue(records.all(.promoting).isEmpty)
+	}
+
 	func testDoctorListsTemplatesApartFromTheDevicesItErases() throws {
 		let simulators = FakeSimulators()
 		simulators.add(templateName, udid: "T")
