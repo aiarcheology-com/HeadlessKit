@@ -183,16 +183,9 @@ struct HeadlessSimulator: Sendable {
 		let device = try ensureDevice()
 		var udid = device.udid
 		var knownDataPath = device.dataPath
-		if fresh {
-			if device.cloned {
-				// Just cloned from a template: as fresh as an erased device, and past first boot.
-			} else if let replacement = try replaceWithFreshClone(udid) {
-				udid = replacement
-				knownDataPath = nil
-			} else {
-				_ = try? simctl(["shutdown", udid]) // Already shut down is fine.
-				try simctl(["erase", udid])
-			}
+		if fresh, let replacement = try freshen(udid, cloned: device.cloned) {
+			udid = replacement
+			knownDataPath = nil
 		}
 		try boot(udid)
 		if fresh {
@@ -599,15 +592,23 @@ struct HeadlessSimulator: Sendable {
 	}
 
 	private func ownedDevice(in matches: [DeviceList.Device]) -> DeviceList.Device? {
-		guard let recordedUDID else { return nil }
-		return matches.first { $0.udid == recordedUDID || isRecovered($0.udid) }
+		matches.first { (recordedUDID != nil && $0.udid == recordedUDID) || isRecovered($0.udid) }
 	}
 
-	/// A device of this session that a failed replacement could not hand back its ownership record:
-	/// recorded by UDID under this installation's name, and owned as if the record named it.
+	/// A device a failure left under this installation's name before the session could record it:
+	/// an original whose ownership record could not be restored (`original`), or a new device's
+	/// clone whose naming could not be confirmed (`promoting`). Recorded by UDID and name, and owned
+	/// as if the session's record named it, by the next launch and by cleanup alike.
 	private func isRecovered(_ udid: String?) -> Bool {
 		guard environment.simulatorTemplates, let udid else { return false }
-		return templateRecords.has(.original, udid, name: deviceName)
+		return templateRecords.has(.original, udid, name: deviceName) || templateRecords.has(.promoting, udid, name: deviceName)
+	}
+
+	/// Whether a recovery record names this installation, so cleanup has something to settle even
+	/// when the session's own record is missing.
+	private var hasRecoveryRecord: Bool {
+		guard environment.simulatorTemplates else { return false }
+		return (templateRecords.all(.original) + templateRecords.all(.promoting)).contains { $0.name == deviceName }
 	}
 
 	private func removeAutomaticDevice(_ udid: String) throws {
@@ -622,7 +623,7 @@ struct HeadlessSimulator: Sendable {
 		guard environment.automaticSession else { return }
 		// A staging clone an interrupted replacement left: this session's name is never used again.
 		if environment.simulatorTemplates, let listed = try? listedDevices() { removeRecordedStaging(listed) }
-		guard recordedUDID != nil else { return }
+		guard recordedUDID != nil || hasRecoveryRecord else { return }
 		do {
 			if let owned = ownedDevice(in: try namedDevices()) { try removeAutomaticDevice(owned.udid) }
 		} catch { environment.writeError("Temporary simulator cleanup failed: \(error)") }
@@ -716,8 +717,10 @@ struct HeadlessSimulator: Sendable {
 		}
 		if let device {
 			// Recovered: the session's record names it again.
-			if isRecovered(device.udid), let file = ownershipFile {
-				try HeadlessEndpoint.writeOwnerOnly(Data(device.udid.utf8), to: file)
+			if isRecovered(device.udid) {
+				if environment.automaticSession || owner != nil, let file = ownershipFile {
+					try HeadlessEndpoint.writeOwnerOnly(Data(device.udid.utf8), to: file)
+				}
 				templateRecords.forget(device.udid)
 			}
 			return (device.udid, device.dataPath, false)
@@ -940,21 +943,65 @@ struct HeadlessSimulator: Sendable {
 			discardStaged(staged)
 			throw collision
 		}
+		// Recorded under the name it is about to take: the staging record stops matching at the
+		// rename, and this one lets the next launch or cleanup settle a naming it could not confirm.
+		try? templateRecords.mark(.promoting, staged.udid, name: deviceName)
 		do {
 			try simctl(["rename", staged.udid, deviceName])
 		} catch {
 			discardStaged(staged)
 			return nil
 		}
-		let holders = try namedDevices().filter { $0.isAvailable != false }
-		guard holders.count == 1, holders[0].udid == staged.udid else {
-			// Ours by the UDID the verified clone printed; the other holder is never touched.
+		guard let listed = listedRetrying() else {
+			throw Failure(description: "could not confirm \(deviceName) after naming its new clone \(staged.udid); it is recorded, and the next launch or cleanup settles it")
+		}
+		let holders = listed.filter { $0.device.name == deviceName && $0.device.isAvailable != false }.map(\.device.udid)
+		switch (holders.contains(staged.udid), holders.count) {
+		case (true, 1):
+			templateRecords.forget(staged.udid)
+			return staged.udid
+		case (true, _):
+			// A confirmed duplicate: ours by UDID and name. The other holder is never touched.
 			_ = try? simctl(["shutdown", staged.udid])
 			if (try? simctl(["delete", staged.udid])) != nil { templateRecords.forget(staged.udid) }
 			throw collision
+		default:
+			// Renamed or removed outside the tool: no longer under our name, so never touched again.
+			templateRecords.forget(staged.udid)
+			throw Failure(description: "the new clone \(staged.udid) was renamed or removed outside the tool before it was used; it was left alone, run again")
 		}
-		templateRecords.forget(staged.udid)
-		return staged.udid
+	}
+
+	/// Every listed device, looked up a few times: one failed listing does not decide anything.
+	/// Nil when every attempt fails.
+	private func listedRetrying() -> [(runtime: String, device: DeviceList.Device)]? {
+		for attempt in 0..<3 {
+			if attempt > 0 { Thread.sleep(forTimeInterval: Self.seconds(environment.settlingDelay)) }
+			if let listed = try? listedDevices() { return listed }
+		}
+		return nil
+	}
+
+	/// The device a fresh launch starts from: `udid` as it is when it was just cloned, a fresh clone
+	/// in its place, or `udid` erased. Nil when `udid` stays. With templates, the erase fallback
+	/// first confirms that the installation's name still identifies exactly `udid`: a clone that
+	/// failed may have taken a minute, and anything outside the tool may have renamed it meanwhile.
+	func freshen(_ udid: String, cloned: Bool) throws -> String? {
+		// Just cloned from a template: as fresh as an erased device, and past first boot.
+		if cloned { return nil }
+		if let replacement = try replaceWithFreshClone(udid) { return replacement }
+		if environment.simulatorTemplates {
+			guard let listed = listedRetrying() else {
+				throw Failure(description: "could not list simulators to confirm \(deviceName) before erasing it; nothing was erased")
+			}
+			let holders = listed.filter { $0.device.name == deviceName && $0.device.isAvailable != false }
+			guard holders.count == 1, holders[0].device.udid == udid else {
+				throw Failure(description: "\(deviceName) changed while its fresh clone was prepared (renamed, deleted or duplicated outside the tool); nothing was erased")
+			}
+		}
+		_ = try? simctl(["shutdown", udid]) // Already shut down is fine.
+		try simctl(["erase", udid])
+		return nil
 	}
 
 	/// The device listed under `udid`, its staging `name`, `runtime` and `deviceType`, looked up a

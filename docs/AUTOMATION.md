@@ -65,17 +65,23 @@ Every clone, a new device's too, is made under a unique staging name, recorded a
 is available; the lookup is retried a few times) before it takes the installation's name. A clone
 that cannot be checked is not deleted then, but a disposable session's cleanup removes it by its
 record; one that is checked but unusable is deleted. A new device's clone takes the name only
-while no other device holds it, checked before and after the rename: if another device appears
-under it, the clone is deleted, the other device is left alone, and the run stops with an error.
+while no other device holds it, checked before and after the rename. It is recorded under that
+name first, so a naming that cannot be confirmed (the listing fails) is settled by the next launch
+or by a disposable session's cleanup. If another device appears under the name, the clone is
+deleted, by its UDID and the name both confirmed, and the other device is left alone; if the clone
+itself was renamed outside the tool, it is left alone and no longer recorded. Either way the run
+stops with an error.
 
 **A fresh launch replaces the device instead of erasing it.** Once the clone is checked, the name
 must still identify exactly the device the launch found; if it was renamed, deleted or duplicated
 meanwhile, the clone is deleted and the launch stops with an error, deleting and erasing nothing.
 A session's ownership record then names the clone; only then is the used device deleted and the
 clone renamed. Until the delete, any failure deletes the clone and leaves the used device in
-place, erased as before. If the record cannot be handed back to the used device either, the
-device is recorded for recovery, the launch stops with an error, and the next launch or cleanup
-of that session takes it back. The delete is the point of no return: if the rename then fails,
+place, erased as before, but only once the name is confirmed to still identify exactly that
+device: if it changed, nothing is erased and the launch stops with an error. If the record cannot
+be handed back to the used device either, the device is recorded for recovery, the launch stops
+with an error, and the next launch or the session's cleanup takes it back, with or without the
+session's own record. The delete is the point of no return: if the rename then fails,
 the clone is deleted too, the launch stops with an error, and the next run creates the device
 again. A disposable session's cleanup also removes any staging clone it recorded. The replacement
 keeps the device's runtime and device type, so an iPad made under an installation's name stays an

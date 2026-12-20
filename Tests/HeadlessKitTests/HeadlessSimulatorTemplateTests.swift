@@ -36,6 +36,13 @@ private final class FakeSimulators: @unchecked Sendable {
 	var failListingsAfterClone = 0
 	/// What `clone` prints in place of the new device's UDID, the device still made.
 	var cloneOutput: String?
+	/// How many listings to fail right after a rename.
+	var failListingsAfterRename = 0
+	private var renamed = false
+	/// Runs right after each successful `rename`, on the devices, as something outside the tool.
+	var renameHook: ((inout [String: Device]) -> Void)?
+	private(set) var erased: [String] = []
+	func erases() -> [String] { lock.withLock { erased } }
 	private(set) var clones: Set<String> = []
 	func wasCloned(_ udid: String) -> Bool { lock.withLock { clones.contains(udid) } }
 
@@ -69,6 +76,10 @@ private final class FakeSimulators: @unchecked Sendable {
 			case ["simctl", "list", "devices"]:
 				if failListingsAfterClone > 0, clones.isEmpty == false {
 					failListingsAfterClone -= 1
+					throw Refused()
+				}
+				if failListingsAfterRename > 0, renamed {
+					failListingsAfterRename -= 1
 					throw Refused()
 				}
 				var byRuntime: [String: [[String: Any]]] = [:]
@@ -112,6 +123,11 @@ private final class FakeSimulators: @unchecked Sendable {
 			case "rename":
 				guard refuseRename == false, devices[target] != nil else { throw Refused() }
 				devices[target]?.name = arguments[3]
+				renamed = true
+				renameHook?(&devices)
+			case "erase":
+				guard devices[target] != nil else { throw Refused() }
+				erased.append(target)
 			default:
 				break
 			}
@@ -441,6 +457,76 @@ final class HeadlessSimulatorTemplateTests: XCTestCase {
 		XCTAssertFalse(records.has(.original, used, name: a.deviceName))
 		a.cleanUpAutomaticDevice()
 		XCTAssertNil(simulators.device(used), "and cleanup removes it")
+	}
+
+	/// Review 4: a failed clone's erase fallback erased a device renamed meanwhile.
+	func testTheEraseFallbackNeverErasesADeviceRenamedMeanwhile() throws {
+		let simulators = FakeSimulators()
+		simulators.add("headless-a", udid: "USED")
+		simulators.cloneHook = { devices in devices["USED"]?.name = "Personal" }
+		simulators.cloneUnavailable = true
+		XCTAssertThrowsError(try simulator("a", simulators).freshen("USED", cloned: false))
+		XCTAssertEqual(simulators.erases(), [], "nothing erased")
+		XCTAssertEqual(simulators.device("USED")?.name, "Personal", "kept")
+	}
+
+	func testTheEraseFallbackStillErasesTheInstallationsOwnDevice() throws {
+		let simulators = FakeSimulators()
+		simulators.add("headless-a", udid: "USED")
+		simulators.cloneUnavailable = true
+		XCTAssertNil(try simulator("a", simulators).freshen("USED", cloned: false))
+		XCTAssertEqual(simulators.erases(), ["USED"])
+	}
+
+	/// Review 4: a failed listing after the rename threw before ownership, and cleanup lost the clone.
+	func testAnUnconfirmedNamingIsRecordedAndCleanedUp() throws {
+		let simulators = FakeSimulators()
+		simulators.failListingsAfterRename = 3
+		let (a, _) = try automatic(simulators)
+		XCTAssertThrowsError(try a.buildDestination())
+		XCTAssertEqual(simulators.udids(named: a.deviceName).count, 1, "named, but not confirmed")
+		a.cleanUpAutomaticDevice()
+		XCTAssertEqual(simulators.udids(named: a.deviceName), [], "\(simulators.allNames)")
+		XCTAssertTrue(records.all(.promoting).isEmpty)
+	}
+
+	func testOneFailedListingAfterTheRenameIsRetried() throws {
+		let simulators = FakeSimulators()
+		simulators.failListingsAfterRename = 1
+		let (a, file) = try automatic(simulators)
+		let device = try a.buildDestination()
+		XCTAssertTrue(simulators.wasCloned(device))
+		XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), device)
+		XCTAssertTrue(records.all(.promoting).isEmpty)
+	}
+
+	/// Review 4: a clone renamed outside the tool before confirmation was deleted by UDID alone.
+	func testANewCloneRenamedBeforeConfirmationIsLeftAlone() throws {
+		let simulators = FakeSimulators()
+		simulators.renameHook = { devices in
+			for (udid, device) in devices where device.name == "headless-a" { devices[udid]?.name = "Personal" }
+		}
+		XCTAssertThrowsError(try simulator("a", simulators).buildDestination())
+		XCTAssertEqual(simulators.udids(named: "Personal").count, 1, "left alone")
+		XCTAssertTrue(records.all(.promoting).isEmpty, "and no longer recorded as ours")
+	}
+
+	/// Review 4: cleanup needed the session's record before it would use the recovery record.
+	func testCleanupRemovesARecoveredOriginalWithoutTheSessionRecord() throws {
+		let simulators = FakeSimulators()
+		let (a, file) = try automatic(simulators)
+		let used = try a.buildDestination()
+		simulators.refuseDelete = [used]
+		simulators.onRefusedDelete = {
+			try? FileManager.default.removeItem(at: file)
+			try? FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+		}
+		XCTAssertThrowsError(try a.replaceWithFreshClone(used))
+		try FileManager.default.removeItem(at: file)
+		simulators.refuseDelete = []
+		a.cleanUpAutomaticDevice()
+		XCTAssertNil(simulators.device(used), "removed by its recovery record")
+		XCTAssertFalse(records.has(.original, used, name: a.deviceName))
 	}
 
 	func testDoctorListsTemplatesApartFromTheDevicesItErases() throws {
