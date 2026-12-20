@@ -406,14 +406,13 @@ struct HeadlessDoctor {
 	// MARK: - .gitignore
 
 	func gitignore() -> [Finding] {
+		let ignored = HeadlessInit.gitIgnoresBuild(in: directory, processes: processes)
+		if ignored == true { return [] }
 		guard let text = Self.nearest(".gitignore", from: directory) else {
 			return [.warn("no .gitignore: add .build/, where the tool builds the app and keeps the kit's checkout")]
 		}
-		let ignored = text.split(separator: "\n").contains { line in
-			let entry = line.trimmingCharacters(in: .whitespaces)
-			return entry == ".build" || entry == ".build/" || entry == "/.build" || entry == "/.build/" || entry == "**/.build/"
-		}
-		return ignored ? [] : [.warn(".gitignore does not ignore .build/, where the tool builds the app and keeps the kit's checkout")]
+		if ignored == nil, HeadlessInit.ignoresBuildLocally(text) { return [] }
+		return [.warn(".gitignore does not ignore .build/, where the tool builds the app and keeps the kit's checkout")]
 	}
 }
 

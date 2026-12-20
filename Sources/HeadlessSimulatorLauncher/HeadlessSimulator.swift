@@ -596,7 +596,7 @@ struct HeadlessSimulator: Sendable {
 	}
 
 	/// A device a failure left under this installation's name before the session could record it:
-	/// an original whose ownership record could not be restored (`original`), or a new device's
+	/// an original while ownership moves to its replacement (`original`), or a new device's
 	/// clone whose naming could not be confirmed (`promoting`). Recorded by UDID and name, and owned
 	/// as if the session's record named it, by the next launch and by cleanup alike.
 	private func isRecovered(_ udid: String?) -> Bool {
@@ -718,7 +718,8 @@ struct HeadlessSimulator: Sendable {
 		if let device {
 			// Recovered: the session's record names it again.
 			if isRecovered(device.udid) {
-				if environment.automaticSession || owner != nil, let file = ownershipFile {
+				// A retry can name the original automatic session by UUID.
+				if let file = ownershipFile {
 					try HeadlessEndpoint.writeOwnerOnly(Data(device.udid.utf8), to: file)
 				}
 				templateRecords.forget(device.udid)
@@ -1127,6 +1128,8 @@ struct HeadlessSimulator: Sendable {
 		let ownership = (environment.automaticSession || recordedUDID != nil) ? ownershipFile : nil
 		if let ownership {
 			do {
+				// A crash after transferring ownership must leave the original recoverable.
+				try templateRecords.mark(.original, udid, name: deviceName)
 				try HeadlessEndpoint.writeOwnerOnly(Data(staged.udid.utf8), to: ownership)
 			} catch {
 				discardClone(staged)
@@ -1137,15 +1140,14 @@ struct HeadlessSimulator: Sendable {
 		do {
 			_ = try? simctl(["shutdown", udid]) // Already shut down is fine.
 			try simctl(["delete", udid])
+			if ownership != nil { templateRecords.forget(.original, udid) }
 		} catch {
 			if let ownership {
 				do {
 					try HeadlessEndpoint.writeOwnerOnly(Data(udid.utf8), to: ownership)
+					templateRecords.forget(.original, udid)
 				} catch let restore {
-					// Record the original before clone cleanup, which can itself be interrupted.
-					defer { discardClone(staged) }
-					do { try templateRecords.mark(.original, udid, name: deviceName) }
-					catch { throw Failure(description: "could not restore ownership or record recovery for \(deviceName) (\(udid)): \(error)") }
+					discardClone(staged)
 					throw Failure(description: "could not delete \(deviceName) (\(error)) nor hand its session record back (\(restore)); it is kept, and the next launch or cleanup recovers it")
 				}
 			}

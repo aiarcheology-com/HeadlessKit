@@ -93,7 +93,7 @@ struct HeadlessInit {
 			? "wrote \(adapterPath): a starter adapter under #if DEBUG"
 			: "kept \(adapterPath), which exists")
 
-		if let updated = Self.ignoringBuild(ignored) {
+		if let updated = Self.ignoringBuild(ignored, gitIgnored: Self.gitIgnoresBuild(in: directory, processes: processes)) {
 			try Self.write(updated, to: gitignore, replacing: hasIgnore)
 			write("added .build/ to .gitignore")
 		}
@@ -298,10 +298,32 @@ struct HeadlessInit {
 		return true
 	}
 
-	/// `.gitignore`'s text with `.build/` added; nil when it already ignores `.build`.
-	static func ignoringBuild(_ text: String) -> String? {
-		let entries = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-		guard entries.contains(where: { [".build", ".build/", "/.build", "/.build/", "**/.build/"].contains($0) }) == false else { return nil }
+	/// Let Git resolve inherited patterns and exceptions for this app, even before .build exists.
+	/// A developer's global excludes file doesn't apply to others checking out the project.
+	static func gitIgnoresBuild(in directory: URL, processes: any ProcessRunning) -> Bool? {
+		var current = directory.standardizedFileURL
+		while !FileManager.default.fileExists(atPath: current.appendingPathComponent(".git").path) {
+			// Foundation can append ".." when deleting the root's last component.
+			guard current.pathComponents.count > 1 else { return nil }
+			current.deleteLastPathComponent()
+		}
+		let args = ["-C", directory.path, "-c", "core.excludesFile=/dev/null", "check-ignore", "--no-index", "--", ".build/"]
+		return (try? processes.run(executable: "/usr/bin/git", arguments: args).isEmpty) == false
+	}
+
+	/// Outside a repository, honor the last explicit local .build rule.
+	static func ignoresBuildLocally(_ text: String) -> Bool {
+		let patterns = [".build", ".build/", "/.build", "/.build/", "**/.build", "**/.build/"]
+		for line in text.split(whereSeparator: \.isNewline).reversed() {
+			let entry = line.trimmingCharacters(in: .whitespaces)
+			if patterns.contains(entry) { return true }
+			if entry.hasPrefix("!"), patterns.contains(String(entry.dropFirst())) { return false }
+		}
+		return false
+	}
+
+	static func ignoringBuild(_ text: String, gitIgnored: Bool? = nil) -> String? {
+		if gitIgnored ?? ignoresBuildLocally(text) { return nil }
 		let separator = text.isEmpty || text.hasSuffix("\n") ? "" : "\n"
 		return text + separator + ".build/\n"
 	}

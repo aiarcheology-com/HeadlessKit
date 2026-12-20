@@ -85,6 +85,8 @@ final class HeadlessInitTests: XCTestCase {
 		XCTAssertEqual(HeadlessInit.ignoringBuild(""), ".build/\n")
 		XCTAssertEqual(HeadlessInit.ignoringBuild("DerivedData"), "DerivedData\n.build/\n")
 		XCTAssertNil(HeadlessInit.ignoringBuild("xcuserdata/\n.build\n"))
+		XCTAssertEqual(HeadlessInit.ignoringBuild(".build/\n!.build/\n"), ".build/\n!.build/\n.build/\n")
+		XCTAssertNil(HeadlessInit.ignoringBuild("!.build/\n.build/\n"))
 	}
 
 	func testAlwaysVerifiesAdapterMembership() {

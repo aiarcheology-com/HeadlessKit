@@ -75,8 +75,9 @@ that record until it confirms the rename and saves any required session ownershi
 **A fresh launch replaces the device instead of erasing it.** Once the clone is checked, the name
 must still identify exactly the device the launch found; if it was renamed, deleted or duplicated
 meanwhile, the clone is deleted and the launch stops with an error, deleting and erasing nothing.
-A session's ownership record then names the clone; only then is the used device deleted and the
-clone renamed. Until the delete, any failure deletes the clone and leaves the used device in
+The launcher records the original device for recovery before transferring session ownership to
+the clone. It removes that record after deleting the original or restoring its ownership.
+Until the delete, any failure deletes the clone and leaves the used device in
 place, erased as before, but only once the name is confirmed to still identify exactly that
 device: if it changed, nothing is erased and the launch stops with an error. If the record cannot
 be handed back to the used device either, the device is recorded for recovery, the launch stops

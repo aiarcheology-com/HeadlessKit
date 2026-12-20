@@ -535,20 +535,44 @@ final class HeadlessSimulatorTemplateTests: XCTestCase {
 		XCTAssertFalse(records.has(.original, used, name: a.deviceName))
 	}
 
+	func testExplicitSessionRetryRestoresOwnershipBeforeDown() throws {
+		let sims = FakeSimulators()
+		let (a, file) = try automatic(sims)
+		let used = try a.buildDestination()
+		try records.mark(.original, used, name: a.deviceName)
+		try FileManager.default.removeItem(at: file)
+		var environment = a.environment
+		environment.automaticSession = false
+		let retry = try HeadlessSimulator(installation: "a", project: a.project, environment: environment)
+		XCTAssertEqual(try retry.buildDestination(), used)
+		XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), used)
+		try retry.shutdown()
+		XCTAssertNil(sims.device(used))
+	}
+
+	func testOriginalRemainsRecoverableWhileOwnershipNamesTheReplacement() throws {
+		let sims = FakeSimulators()
+		let (a, file) = try automatic(sims)
+		let used = try a.buildDestination()
+		sims.beforeDelete = { [records, name = a.deviceName] in
+			XCTAssertNotEqual(try? String(contentsOf: file, encoding: .utf8), used)
+			XCTAssertTrue(records.has(.original, used, name: name))
+		}
+		let replacement = try XCTUnwrap(a.replaceWithFreshClone(used))
+		sims.beforeDelete = nil
+		XCTAssertFalse(records.has(.original, used, name: a.deviceName))
+		XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), replacement)
+		a.cleanUpAutomaticDevice()
+	}
+
 	func testFailedRecoveryRecordStillRollsBackTheClone() throws {
 		let sims = FakeSimulators()
 		let (a, file) = try automatic(sims)
 		let used = try a.buildDestination()
 		let recovery = records.directory.appendingPathComponent("\(HeadlessSimulatorTemplates.Records.Kind.original.rawValue)-\(used)")
 		try FileManager.default.createDirectory(at: recovery, withIntermediateDirectories: false)
-		sims.refuseDelete = [used]
-		sims.onRefusedDelete = {
-			try? FileManager.default.removeItem(at: file)
-			try? FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
-		}
-		XCTAssertThrowsError(try a.replaceWithFreshClone(used)) { error in
-			XCTAssertTrue(String(describing: error).contains("could not restore ownership or record recovery"))
-		}
+		XCTAssertNil(try a.replaceWithFreshClone(used))
+		XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), used)
 		XCTAssertNotNil(sims.device(used))
 		XCTAssertFalse(sims.allNames.contains { $0.contains(".next.") })
 	}
