@@ -41,7 +41,7 @@ On a Mac with Xcode selected, try the [SwiftUI example](Examples/CounterApp).
 This builds the CLI and checks the scenarios against the navigation map without starting a Simulator.
 
 ```sh
-git clone https://github.com/aiarcheology-com/HeadlessKit.git
+git clone --branch v1.4.0 https://github.com/aiarcheology-com/HeadlessKit.git
 cd HeadlessKit
 scripts/check-example.sh --lint
 ```
@@ -61,15 +61,15 @@ Without it, `test` can erase an existing Simulator with the configured name.
 ## Install
 
 Requires Swift tools 6.1 (Xcode 16.3 or later) and iOS 16 or macOS 14 or later.
-Serving requires iOS 17 or later. The lower deployment target is unreleased.
+Serving requires iOS 17 or later.
 HeadlessKit has no third-party dependencies.
 
 In Xcode, choose **File → Add Package Dependencies** and enter
 `https://github.com/aiarcheology-com/HeadlessKit.git`. Choose **Up to Next Major Version**
-from `1.0.0`. For Swift Package Manager, add this dependency to `Package.swift`.
+from `1.4.0`. For Swift Package Manager, add this dependency to `Package.swift`.
 
 ```swift
-.package(url: "https://github.com/aiarcheology-com/HeadlessKit.git", from: "1.0.0")
+.package(url: "https://github.com/aiarcheology-com/HeadlessKit.git", from: "1.4.0")
 ```
 
 Link the products for your app and keep adapter code under `#if DEBUG`.
@@ -80,7 +80,7 @@ Link the products for your app and keep adapter code under `#if DEBUG`.
 | [UIKit](docs/UIKIT.md) | `HeadlessKit` and `HeadlessKitUIKit` | Drive the running view controllers, including apps that host SwiftUI views. |
 
 Follow [Try it in your app](docs/INSTALL.md#try-it-in-your-app) for manual setup.
-With the **unreleased** CLI and app package from the same checkout, you can instead
+With HeadlessKit 1.4.0 or later, you can also
 [generate a starter adapter](docs/INSTALL.md#generate-a-starter-project-configuration)
 in your app’s Xcode project directory.
 
@@ -98,9 +98,9 @@ in the app directory with the returned session name. Stop the MCP server and run
 
 ## Versioning
 
-Use the same version for the app and CLI. The [1.3.0 guide](https://github.com/aiarcheology-com/HeadlessKit/blob/v1.3.0/README.md)
-covers the latest tag. This README tracks `main`. For [unreleased features](CHANGELOG.md#unreleased)
-including MCP, recordings and disposable Simulator sessions, use the same checkout for both.
+Use the same version for the app and CLI. The [1.4.0 guide](https://github.com/aiarcheology-com/HeadlessKit/blob/v1.4.0/README.md)
+covers the latest tag, including MCP, recordings and disposable Simulator sessions.
+This README tracks `main`.
 
 ## Release footprint
 

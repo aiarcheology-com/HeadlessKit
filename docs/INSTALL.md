@@ -36,7 +36,7 @@ avoid it: the kit still reads only what the adapter reads.
 
 ## Generate a starter project configuration
 
-With an unreleased checkout of the kit, run `headless init` in the directory containing
+With HeadlessKit 1.4.0 or later, run `headless init` in the directory containing
 your trusted Xcode project or workspace. It asks Xcode for the app scheme and product,
 creates `headless.json`, `HeadlessScenarios/smoke.json` and a Debug-only `HeadlessAdapter.swift`,
 and adds `.build/` to `.gitignore` if needed. Review the generated build command and device prefix.
@@ -104,11 +104,11 @@ struct CounterScreen: HeadlessScreen {
 
 5. From the app directory, clone the kit into `.build/` and run the scenario. Add `.build/`
    to the app's `.gitignore`. Use the tag matching the version Xcode or SwiftPM resolved
-   for the app. The example below uses 1.3.0. **Choose a unique device prefix first.**
+   for the app. The example below uses 1.4.0. **Choose a unique device prefix first.**
    This command erases any Simulator named `headlesskit-counter-a` with the sample configuration.
 
 ```sh
-git clone --branch v1.3.0 https://github.com/aiarcheology-com/HeadlessKit.git .build/HeadlessKit
+git clone --branch v1.4.0 https://github.com/aiarcheology-com/HeadlessKit.git .build/HeadlessKit
 swift run --package-path .build/HeadlessKit headless test
 ```
 
@@ -132,7 +132,7 @@ with a clone of the same runtime and device type, a new device with a new UDID
 the whole target that links it, Release included, even though a Release build carries nothing of
 the kit. Set the minimum for your platform in every build configuration.
 
-The iOS 16 deployment target requires an unreleased checkout. The latest tag requires iOS 17.
+Support for an iOS 16 deployment target starts with HeadlessKit 1.4.0.
 Serving uses Observation and requires iOS 17 or later. On iOS 16, `.headless` leaves the view
 unchanged and `HeadlessUIKit.serve` returns immediately. Guard direct uses of `HeadlessServerView`
 with `if #available(iOS 17, *)`. Use a compatible Simulator for headless runs.
@@ -140,14 +140,14 @@ with `if #available(iOS 17, *)`. Use a compatible Simulator for headless runs.
 In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/aiarcheology-com/HeadlessKit.git", from: "1.0.0")
+.package(url: "https://github.com/aiarcheology-com/HeadlessKit.git", from: "1.4.0")
 ```
 
 In an app's Xcode project, with no manifest:
 
 1. In Xcode, choose File > Add Package Dependencies… and enter
    `https://github.com/aiarcheology-com/HeadlessKit.git`.
-2. Set Dependency Rule to Up to Next Major Version, from `1.0.0`, and add the package.
+2. Set Dependency Rule to Up to Next Major Version, from `1.4.0`, and add the package.
 3. Add `HeadlessKit` and `HeadlessKitUI` to the app target only; in a UIKit app, `HeadlessKit` and
    `HeadlessKitUIKit`. Do not add them to a widget, extension or test target unless that target
    uses them.
@@ -191,7 +191,7 @@ file does not have yet; the sections sit inside `objects = { … }`.
 			repositoryURL = "https://github.com/aiarcheology-com/HeadlessKit.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
+				minimumVersion = 1.4.0;
 			};
 		};
 
@@ -271,7 +271,7 @@ and `HeadlessKitUI` (or `HeadlessKitUIKit`) in the target that calls `.headless`
 
 ```swift
 dependencies: [
-	.package(url: "https://github.com/aiarcheology-com/HeadlessKit.git", from: "1.0.0")
+	.package(url: "https://github.com/aiarcheology-com/HeadlessKit.git", from: "1.4.0")
 ],
 targets: [
 	.target(name: "Screens", dependencies: [
