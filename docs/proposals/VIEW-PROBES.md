@@ -1,6 +1,6 @@
 # Proposal: view probes — headless state without moving it out of the views
 
-Experimental and unreleased. Based on [Ehsan Azish’s proposal](https://github.com/EhsanAzish80/HeadlessKit/pull/5).
+Experimental since HeadlessKit 1.4.0. Based on [Ehsan Azish’s proposal](https://github.com/EhsanAzish80/HeadlessKit/pull/5).
 Link and import `HeadlessKitProbes` in the view and use `HeadlessKitUI` for the Debug entry point.
 
 ## The problem

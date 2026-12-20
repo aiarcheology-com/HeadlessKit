@@ -4,14 +4,12 @@ This project follows [Semantic Versioning](https://semver.org). From 1.0.0 on, o
 version breaks the Swift API. The wire protocol has its own version, `HeadlessProtocol.version`:
 every 1.x release speaks version 1.
 
-## Unreleased
+## 1.4.0 (2026-12-20)
 
-- **Simulator templates.** A new device, and one a fresh launch resets, is cloned from a template
-  per project, runtime and device type that has been through first boot once: about a minute of
-  first boot per launch is skipped, with every clone still a device of its own. Only devices the
-  tool recorded making are reused or deleted. A fresh launch replaces the device (new UDID) and
-  falls back to erasing on any failure before the used device is deleted;
-  `HEADLESS_SIMULATOR_TEMPLATES=0` creates and erases in place. See
+- **Simulator templates.** New and freshly reset devices can skip first boot by cloning a
+  prepared template for the project, runtime and device type. A fresh launch replaces the
+  device and changes its UDID. If cloning fails, the launcher checks the original device's
+  identity before erasing it. Set `HEADLESS_SIMULATOR_TEMPLATES=0` to keep a stable UDID. See
   [Automation](docs/AUTOMATION.md#simulator-templates).
 - Allow the loopback listener to recover while waiting for the network during startup.
   Startup times out if the listener is still unavailable after 10 seconds.
@@ -37,7 +35,7 @@ every 1.x release speaks version 1.
   runtimes, `headless.json`, which targets link the kit, deployment targets in every
   configuration, lint phases that would see `.build`, kit API used outside `#if DEBUG` and
   `.gitignore`. It reads only, works without a `headless.json`, and exits non-zero on a `FAIL`.
-- **View probes (proposal, experimental).** `HeadlessKitProbes`: `headlessRoute`, `headlessState` and
+- **Experimental view probes.** `HeadlessKitProbes`: `headlessRoute`, `headlessState` and
   `headlessAction` on any SwiftUI view, written inline with no `#if DEBUG`, and
   `.headlessProbes(fallback:)` to serve them, with live views. An app whose state lives in view
   `@State` gets a headless screen without moving it into models; an adapter can be merged in.
