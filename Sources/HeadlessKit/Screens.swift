@@ -486,6 +486,32 @@ public struct HeadlessAction: Sendable {
 		self.declaration = .reference(narrowedTo: narrowedTo)
 		self.handler = handler
 	}
+
+	/// A body with no parameters and no result.
+	public typealias Perform = @MainActor @Sendable () async throws -> Void
+
+	/// An inline action whose body takes no arguments and returns no result:
+	/// `HeadlessAction("increment", summary: "Add the step.") { counter.increment() }`.
+	public init(
+		_ name: String,
+		summary: String,
+		outcomes: [ActionOutcome] = [.stays],
+		perform: @escaping Perform
+	) {
+		self.init(name, summary: summary, parameters: [], outcomes: outcomes) { _ in
+			try await perform()
+			return nil
+		}
+	}
+
+	/// A catalog action whose body takes no arguments and returns no result:
+	/// `HeadlessAction("increment") { counter.increment() }`.
+	public init(_ name: String, narrowedTo: [ActionOutcome]? = nil, perform: @escaping Perform) {
+		self.init(name, narrowedTo: narrowedTo) { _ in
+			try await perform()
+			return nil
+		}
+	}
 }
 
 /// What a client sees of a wait condition.

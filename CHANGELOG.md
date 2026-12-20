@@ -4,8 +4,13 @@ This project follows [Semantic Versioning](https://semver.org). From 1.0.0 on, o
 version breaks the Swift API. The wire protocol has its own version, `HeadlessProtocol.version`:
 every 1.x release speaks version 1.
 
-## Unreleased
+## 1.4.0 (2026-12-20)
 
+- **Simulator templates.** New and freshly reset devices can skip first boot by cloning a
+  prepared template for the project, runtime and device type. A fresh launch replaces the
+  device and changes its UDID. If cloning fails, the launcher checks the original device's
+  identity before erasing it. Set `HEADLESS_SIMULATOR_TEMPLATES=0` to keep a stable UDID. See
+  [Automation](docs/AUTOMATION.md#simulator-templates).
 - Allow the loopback listener to recover while waiting for the network during startup.
   Startup times out if the listener is still unavailable after 10 seconds.
 - Omit rejected text from argument validation errors and mask environment data in
@@ -13,6 +18,28 @@ every 1.x release speaks version 1.
 - Check pointers and capture references before `run` and MCP execute attached scenarios.
 - Preserve explicit JSON null results across the wire and enforce the 4 MiB line limit
   regardless of how the network splits a line or its terminator.
+- **Shorter adapters.** `HeadlessAction("increment", summary: …) { counter.increment() }`: an
+  inline or catalog action whose body takes no arguments and returns no result. `JSONValue(n)`
+  for any integer or floating-point number, `Bool` or `String`, and `try JSONValue(encoding:)`
+  for any `Encodable`. Additive: every existing call compiles as before.
+- **iOS 16 apps can adopt the kit.** The package's iOS floor is 16.0 (was 17.0); macOS stays 14.
+  Serving needs iOS 17 (Observation) at run time: below it `.headless` shows the view as it is
+  and `HeadlessUIKit.serve` does nothing, and every Simulator the tool creates runs newer.
+  `HeadlessServerView` is `@available(iOS 17.0, *)`. CI builds the app-facing products for the
+  iOS Simulator at the floor (`scripts/check-ios-floor.sh`).
+- **`headless init`** sets an app up for its first run: `headless.json` from the Xcode project
+  and scheme, a device prefix of its own, a smoke scenario, a starter adapter under `#if DEBUG`
+  and `.build/` in `.gitignore`. `--project`, `--scheme`, `--force`. It never replaces a source
+  file or a scenario.
+- **`headless doctor`** checks the machine and the app before a run: Xcode, iOS Simulator
+  runtimes, `headless.json`, which targets link the kit, deployment targets in every
+  configuration, lint phases that would see `.build`, kit API used outside `#if DEBUG` and
+  `.gitignore`. It reads only, works without a `headless.json`, and exits non-zero on a `FAIL`.
+- **Experimental view probes.** `HeadlessKitProbes`: `headlessRoute`, `headlessState` and
+  `headlessAction` on any SwiftUI view, written inline with no `#if DEBUG`, and
+  `.headlessProbes(fallback:)` to serve them, with live views. An app whose state lives in view
+  `@State` gets a headless screen without moving it into models; an adapter can be merged in.
+  The markers compile to nothing in Release. See docs/proposals/VIEW-PROBES.md.
 - Drive a running app with MCP tools, observe live events, transfer files, record commands
   and replay a scenario. Attach to a local Mac app or, experimentally, a physical iOS device.
 - Isolate Simulator sessions by name or use `--session auto` for disposable devices.

@@ -137,6 +137,7 @@ final class DocsReferenceTests: XCTestCase {
 
 	// MARK: - docs/CLI.md
 
+	#if os(macOS)
 	/// Every key `headless.json` accepts has its row in the CLI reference table.
 	func testCLIReferenceNamesEveryProjectFileKey() throws {
 		try assertMentions(HeadlessProjectFile.keys.sorted(), in: "docs/CLI.md", as: { "| `\($0)` |" }, what: "the headless.json key")
@@ -163,6 +164,7 @@ final class DocsReferenceTests: XCTestCase {
 		}
 		try assertMentions(commands, in: "docs/CLI.md", as: { "`\($0)`" }, what: "the command")
 	}
+	#endif
 
 	// MARK: - Versions
 

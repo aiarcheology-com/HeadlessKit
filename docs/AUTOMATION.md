@@ -45,6 +45,53 @@ or the record disappears, a device can remain. A nonblocking per-device lock pro
 and scenario runs from other CLI processes using the same temporary directory. The lock lasts
 for the command, including the lifetime of an MCP server. `watch` can run concurrently.
 
+### Simulator templates
+
+A new device, and a device a fresh launch resets, is a clone of a template: one device per
+project, runtime and device type, named `<devicePrefix>template.<runtime>.<device type>`, that
+has booted once to the end of first boot and stays shut down. A created or erased device spends
+a long first boot; a clone starts past it. Each clone is still a device of its own: nothing is
+shared between installations or sessions.
+
+The first run on a runtime prepares the template and says so. Runs that need the same template
+wait for each other while it is prepared.
+
+**Only devices the tool recorded making are reused or deleted.** A device that merely carries a
+template's name, several devices under one, or a recorded template of another runtime or type is
+left alone, and the device is created or erased as without templates.
+
+The launcher gives each clone a unique staging name and records the UDID returned by
+`simctl`. It checks the clone's name, runtime, device type and availability before use.
+If it cannot save the staging record, it must confirm removal of the clone before falling
+back. Otherwise it stops and reports the name and UDID for manual inspection.
+
+For both new and replacement devices, the launcher records the intended name before renaming
+the clone. It checks that the clone is the only available device with that name afterwards.
+If the name collides, the launcher removes only its own verified clone. If another tool
+renamed the clone, the launcher leaves it alone. Both cases stop the launch. If the listing
+fails, the next launch or automatic cleanup can use the recovery record. The launcher keeps
+that record until it confirms the rename and saves any required session ownership file.
+
+**A fresh launch replaces the device instead of erasing it.** Once the clone is checked, the name
+must still identify exactly the device the launch found; if it was renamed, deleted or duplicated
+meanwhile, the clone is deleted and the launch stops with an error, deleting and erasing nothing.
+The launcher records the original device for recovery before transferring session ownership to
+the clone. It removes that record after deleting the original or restoring its ownership.
+Until the delete, any failure deletes the clone and leaves the used device in
+place, erased as before, but only once the name is confirmed to still identify exactly that
+device: if it changed, nothing is erased and the launch stops with an error. If the record cannot
+be handed back to the used device either, the device is recorded for recovery, the launch stops
+with an error, and the next launch or the session's cleanup takes it back, with or without the
+session's own record. The delete is the point of no return: if the rename then fails,
+the clone is deleted too, the launch stops with an error, and the next run creates the device
+again. A disposable session's cleanup also removes any staging clone it recorded. The replacement
+keeps the device's runtime and device type, so an iPad made under an installation's name stays an
+iPad, but it is a new device with a new UDID. If you rely on a stable UDID, set
+`HEADLESS_SIMULATOR_TEMPLATES=0` to create and erase devices in place, as before.
+
+Records and locks are kept in `~/Library/Caches/HeadlessKit/SimulatorTemplates`. Delete a
+template device to have the next run prepare it again.
+
 ## Simulator resources
 
 In `headless.json` or a scenario installation, set the following fields inside `launch`.

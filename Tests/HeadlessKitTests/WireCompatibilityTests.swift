@@ -174,6 +174,7 @@ final class WireCompatibilityTests: XCTestCase {
 		])
 	}
 
+	#if os(macOS)
 	/// `exec --format declaration map` against an rc.2 app writes the map file rc.2 wrote.
 	func testAnRC2MapResultWritesTheRC2MapFile() throws {
 		let response = try decode(Response.self, try fixture("response-map-drawer.json"))
@@ -192,6 +193,7 @@ final class WireCompatibilityTests: XCTestCase {
 			"profile -> profile [Given a profile id.]"
 		])
 	}
+	#endif
 
 	/// An rc.2 map's action-less edges are this build's app moves; its edges stay legacy edges, in
 	/// the file's order. Written by rc.2's own encoder, since the CounterApp's map has no action-less
@@ -451,6 +453,7 @@ final class WireCompatibilityTests: XCTestCase {
 
 	// MARK: - exec formats
 
+	#if os(macOS)
 	/// `exec --format dot map` against an rc.2 app draws its edges, live marks included.
 	func testAnRC2MapResultRendersAsDot() throws {
 		let result = try XCTUnwrap(try decode(Response.self, try fixture("response-map-drawer.json")).result)
@@ -492,4 +495,5 @@ final class WireCompatibilityTests: XCTestCase {
 		XCTAssertTrue(edges[4].contains(#"label="on its own""#), edges[4])
 		XCTAssertFalse(edges.contains { $0.contains("refresh") }, "a staying action is no edge")
 	}
+	#endif
 }

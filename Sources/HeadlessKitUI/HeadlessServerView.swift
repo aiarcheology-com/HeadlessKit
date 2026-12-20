@@ -37,6 +37,7 @@ public typealias HeadlessStatus = HeadlessKitTransport.HeadlessStatus
 /// again, shows the same status and starts nothing; the first view's arguments are the ones used.
 /// `application` runs at most once, on the main actor, when the server starts. A refusal or a
 /// failure is final for the process.
+@available(iOS 17.0, *)
 public struct HeadlessServerView: View {
 
 	private let controller: HeadlessController
@@ -91,6 +92,7 @@ public struct HeadlessServerView: View {
 	}
 }
 
+@available(iOS 17.0, *)
 extension HeadlessServerView {
 
 	/// The `settle` a `-headlessViews live` session awaits when the adopter gave none.
@@ -120,18 +122,25 @@ extension View {
 	/// A launch with `-headlessViews live` (``HeadlessViews/live``) keeps this view mounted and
 	/// serves beside it, so its own `.task`, `.onAppear` and `.onDisappear` run when the model
 	/// navigates. That session awaits a `settle` that waits for the transition to end.
+	@ViewBuilder
 	public func headless(
 		when requested: Bool = HeadlessLaunch.isRequested,
 		endpointFile: URL = HeadlessEndpoint.defaultFile,
 		onStatus: @escaping @MainActor (HeadlessStatus) -> Void = { _ in },
 		application: @escaping @MainActor () throws -> any HeadlessApplication
 	) -> some View {
-		headless(views: HeadlessLaunch.current.views, when: requested, endpointFile: endpointFile, onStatus: onStatus, settle: nil, application: application)
+		// Below iOS 17 the view as it is: serving needs Observation, and the tool's Simulators run newer.
+		if #available(iOS 17.0, *) {
+			headless(views: HeadlessLaunch.current.views, when: requested, endpointFile: endpointFile, onStatus: onStatus, settle: nil, application: application)
+		} else {
+			self
+		}
 	}
 
 	/// ``headless(when:endpointFile:onStatus:application:)`` for a session that awaits `settle` after
 	/// each action's handler, as ``HeadlessServerView/init(appMoves:endpointFile:onStatus:settle:application:)``.
 	/// With `-headlessViews live`, this `settle` replaces that mode's own.
+	@ViewBuilder
 	public func headless(
 		when requested: Bool = HeadlessLaunch.isRequested,
 		endpointFile: URL = HeadlessEndpoint.defaultFile,
@@ -139,12 +148,17 @@ extension View {
 		settle: @escaping @MainActor () async throws -> Void,
 		application: @escaping @MainActor () throws -> any HeadlessApplication
 	) -> some View {
-		headless(views: HeadlessLaunch.current.views, when: requested, endpointFile: endpointFile, onStatus: onStatus, settle: settle, application: application)
+		if #available(iOS 17.0, *) {
+			headless(views: HeadlessLaunch.current.views, when: requested, endpointFile: endpointFile, onStatus: onStatus, settle: settle, application: application)
+		} else {
+			self
+		}
 	}
 
 	/// Both modifiers, with the launch's views mode as a parameter. `views` is read only when
 	/// `requested`: a UI launch never reads the headless arguments. `controller` and `liveSettle`
 	/// are parameters for tests, which serve from a controller of their own and count the default.
+	@available(iOS 17.0, *)
 	@ViewBuilder
 	func headless(
 		views: @autoclosure () -> HeadlessViews,

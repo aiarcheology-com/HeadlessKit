@@ -39,12 +39,14 @@ private struct AdopterView: View {
 			.headless(when: HeadlessLaunch.isRequested, endpointFile: file, onStatus: { _ = log($0) }, application: { application })
 	}
 
+	@available(iOS 17.0, *)
 	var separateApp: HeadlessServerView {
 		HeadlessServerView(appMoves: HeadlessLaunch.current.appMoves, endpointFile: file, onStatus: { status in _ = log(status) }) {
 			throw HeadlessRefusal("backend is production")
 		}
 	}
 
+	@available(iOS 17.0, *)
 	var defaults: HeadlessServerView {
 		HeadlessServerView { application }
 	}

@@ -11,7 +11,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 scratch="${1:-$(mktemp -d)}"
 mkdir -p "$scratch"
 scratch="$(cd "$scratch" && pwd)"
-modules=(HeadlessKit HeadlessKitTransport HeadlessScenario HeadlessKitUI HeadlessKitUIKit HeadlessSimulatorLauncher)
+modules=(HeadlessKit HeadlessKitTransport HeadlessScenario HeadlessKitUI HeadlessKitUIKit HeadlessKitProbes HeadlessSimulatorLauncher)
 status=0
 
 # Prints the objects of one module under a bin path, for either SwiftPM build system.
@@ -79,7 +79,7 @@ for variant in trait plain; do
 			status=1
 		fi
 		for module in "${modules[@]}"; do
-			n="$(count_defined "$bin" "$module" '(^|[^A-Za-z0-9_])(HeadlessKit|HeadlessKitTransport|HeadlessScenario|HeadlessKitUI|HeadlessKitUIKit|HeadlessSimulatorLauncher)[.]|module descriptor')" || exit 2
+			n="$(count_defined "$bin" "$module" '(^|[^A-Za-z0-9_])(HeadlessKit|HeadlessKitTransport|HeadlessScenario|HeadlessKitUI|HeadlessKitUIKit|HeadlessKitProbes|HeadlessSimulatorLauncher)[.]|module descriptor')" || exit 2
 			echo "  without the trait: $module defines $n kit symbols"
 			(( n == 0 )) || { echo "FAIL: $module is not empty in a plain release build." >&2; status=1; }
 		done

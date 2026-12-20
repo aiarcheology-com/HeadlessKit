@@ -21,6 +21,8 @@ The lint commands check the example scenarios without starting a Simulator.
 scripts/test.sh
 scripts/check-example.sh --lint
 scripts/check-example.sh UIKitCounterApp --lint
+scripts/check-example.sh ProbesApp --lint
+scripts/check-ios-floor.sh
 ```
 
 For changes to app integration or the launcher, install an iOS Simulator runtime and
@@ -30,6 +32,7 @@ Omitting `--session auto` lets the test erase an existing device with the config
 ```sh
 scripts/check-example.sh --session auto
 scripts/check-example.sh UIKitCounterApp --session auto
+scripts/check-example.sh ProbesApp --session auto
 ```
 
 ## Open a pull request

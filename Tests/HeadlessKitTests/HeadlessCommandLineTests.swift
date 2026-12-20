@@ -3,6 +3,7 @@
 //  HeadlessKitTests
 //
 
+#if os(macOS)
 import Foundation
 import XCTest
 import HeadlessKit
@@ -156,3 +157,4 @@ final class HeadlessMapDotTests: XCTestCase {
 		}
 	}
 }
+#endif

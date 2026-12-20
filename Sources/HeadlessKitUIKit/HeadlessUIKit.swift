@@ -58,7 +58,8 @@ public enum HeadlessUIKit {
 		onStatus: @escaping @MainActor (HeadlessStatus) -> Void = { print($0) },
 		application: @escaping @MainActor () throws -> any HeadlessApplication
 	) {
-		guard requested else { return }
+		// Below iOS 17 nothing: serving needs Observation, and the tool's Simulators run newer.
+		guard requested, #available(iOS 17.0, *) else { return }
 		let configuration = HeadlessController.Configuration(
 			appMoves: appMoves ?? HeadlessLaunch.current.appMoves,
 			endpointFile: endpointFile,

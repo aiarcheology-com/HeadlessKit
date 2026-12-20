@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import XCTest
 import HeadlessKit
@@ -502,3 +503,4 @@ final class AutomationTests: XCTestCase {
 		}
 	}
 }
+#endif

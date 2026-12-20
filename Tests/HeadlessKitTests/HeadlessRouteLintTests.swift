@@ -308,6 +308,7 @@ final class HeadlessRouteLintTests: XCTestCase {
 		XCTAssertEqual(mapRejection(empty), "the navigation map \(empty.path) declares no routes")
 	}
 
+	#if os(macOS)
 	/// A file that does not load and one that names an undeclared route are both rejected, and the
 	/// others still run, in order.
 	func testOneFailingFileDoesNotStopTheOthers() throws {
@@ -333,4 +334,5 @@ final class HeadlessRouteLintTests: XCTestCase {
 		XCTAssertTrue(nothingLeft.runnable.isEmpty, "nothing to build for")
 		XCTAssertEqual(nothingLeft.rejected.count, 2)
 	}
+	#endif
 }

@@ -112,6 +112,20 @@ literals: `["count": 3, "name": "a", "items": []]`. A number is a `Double`; `.nu
 wraps an `Int`. Its accessors (`stringValue`, `numberValue`, `intValue`, `boolValue`,
 `arrayValue`, `objectValue`) are `nil` for another kind, and `value(at:)` reads a JSON pointer.
 
+Numbers use Double precision. Pass identifiers outside ±9,007,199,254,740,991 as strings.
+
+From Swift values, `JSONValue(counter.count)` is `.number(Double(counter.count))`; any integer or
+floating-point type, `Bool` and `String` work the same way. `try JSONValue(encoding:)` takes any
+`Encodable`, through `HeadlessCoding`'s encoder: a screen can keep its state in a struct of its own
+and still send plain JSON. It throws what the encoder throws, such as for a non-finite number.
+
+```swift
+struct Snapshot: Encodable { let count: Int; let step: Int }
+func state() -> JSONValue {
+	(try? JSONValue(encoding: Snapshot(count: counter.count, step: counter.step))) ?? .null
+}
+```
+
 ## HeadlessAction
 
 ```swift
@@ -121,7 +135,17 @@ HeadlessAction(_ name: String, summary: String, parameters: [ParameterSpec] = []
 // Reference: the map's catalog entry for this route and name is the spec. Only with a catalog.
 HeadlessAction(_ name: String, narrowedTo: [ActionOutcome]? = nil, handler: @escaping Handler)
 // Handler = @MainActor @Sendable (Arguments) async throws -> JSONValue?
+
+// The same two, for a body that takes no arguments and returns no result.
+HeadlessAction(_ name: String, summary: String, outcomes: [ActionOutcome] = [.stays],
+	perform: @escaping Perform)
+HeadlessAction(_ name: String, narrowedTo: [ActionOutcome]? = nil, perform: @escaping Perform)
+// Perform = @MainActor @Sendable () async throws -> Void
 ```
+
+Most actions call one model method: `HeadlessAction("increment", summary: "Add the step.") {
+counter.increment() }`, with no `_ in` and no `return nil`. A trailing closure that names an
+argument takes the handler form, as before.
 
 `outcomes` lists every way the action can end. The default, `[.stays]`, says it stays on its
 route. Which constructor to use, `narrowedTo:`, and how the session checks where an action lands

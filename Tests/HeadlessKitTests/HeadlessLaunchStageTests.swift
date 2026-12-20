@@ -3,6 +3,7 @@
 //  HeadlessKitTests
 //
 
+#if os(macOS)
 import Foundation
 import XCTest
 import HeadlessKit
@@ -356,3 +357,4 @@ final class HeadlessLaunchStageTests: XCTestCase {
 		try assertStageRefused(["stage": ["Documents/a.json": "Fixtures/corrupt.json"]], containing: "is a directory")
 	}
 }
+#endif

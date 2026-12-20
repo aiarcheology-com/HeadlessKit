@@ -19,11 +19,16 @@ final class SourceGateTests: XCTestCase {
 		.standardizedFileURL
 
 	/// Every module the kit ships. A module missing here, or with no file, fails the scan closed.
-	private static let modules = ["HeadlessKit", "HeadlessKitTransport", "HeadlessScenario", "HeadlessKitUI", "HeadlessKitUIKit", "HeadlessSimulatorLauncher", "HeadlessCLI"]
+	private static let modules = ["HeadlessKit", "HeadlessKitTransport", "HeadlessScenario", "HeadlessKitUI", "HeadlessKitUIKit", "HeadlessKitProbes", "HeadlessSimulatorLauncher", "HeadlessCLI"]
 
 	/// The one file allowed an `#else` of the gate: the `headless` executable's entry point. A release
 	/// build without the trait still links the executable, so that branch must exit with an error.
 	private static let releaseStub = "HeadlessCLI/main.swift"
+
+	/// The one file allowed code outside the gate: the view-probe markers an app writes inline. Its
+	/// Release shape is fixed: `@_alwaysEmitIntoClient` View methods whose Release body is `self`,
+	/// so the module defines nothing and a call site compiles to nothing.
+	private static let markers = "HeadlessKitProbes/ProbeMarkers.swift"
 
 	func testEverySourceFileIsWhollyGated() throws {
 		let enumerator = try XCTUnwrap(FileManager.default.enumerator(at: Self.sources, includingPropertiesForKeys: nil))
@@ -37,7 +42,9 @@ final class SourceGateTests: XCTestCase {
 		XCTAssertTrue(files.contains(where: Self.isReleaseStub), "found no \(Self.releaseStub) under \(Self.sources.path)")
 		for file in files {
 			let code = try Self.code(of: file)
-			if Self.isReleaseStub(file) {
+			if file.standardizedFileURL.path.hasSuffix("/Sources/" + Self.markers) {
+				XCTAssertTrue(Self.isMarkerFile(code), "\(Self.markers) may hold only @_alwaysEmitIntoClient View methods whose release branch is `self`")
+			} else if Self.isReleaseStub(file) {
 				XCTAssertTrue(Self.isGatedWithReleaseStub(code), "\(Self.releaseStub) must be one \(Self.gate) block whose only #else exits with exit(1)")
 			} else {
 				XCTAssertTrue(Self.isWhollyGated(code), "\(file.lastPathComponent) must open with \(Self.gate) before any import and close it on its last line, with no #else, #elseif or early #endif of it")
@@ -59,6 +66,23 @@ final class SourceGateTests: XCTestCase {
 		XCTAssertFalse(Self.isGatedWithReleaseStub([Self.gate, "run()", "#elseif os(Linux)", "run()", "#else", "exit(1)", "#endif"]), "an #elseif of the gate")
 		XCTAssertFalse(Self.isGatedWithReleaseStub([Self.gate, "run()", "#else", "exit(1)", "#endif", "run()"]), "code after the gate")
 		XCTAssertFalse(Self.isGatedWithReleaseStub(["import Foundation", Self.gate, "run()", "#else", "exit(1)", "#endif"]), "code before the gate")
+	}
+
+	func testTheMarkerFileKeepsItsReleaseShape() throws {
+		let code = try Self.code(of: Self.sources.appendingPathComponent(Self.markers))
+		XCTAssertTrue(Self.isMarkerFile(code))
+		XCTAssertFalse(Self.isWhollyGated(code), "the markers are meant to compile in Release")
+
+		let release = ["@_alwaysEmitIntoClient", "public func f() -> Self {", "self", "}"]
+		let debug = ["public func f() -> some View {", "modifier(M())", "}"]
+		let file = ["import SwiftUI", Self.gate, "import HeadlessKit", "extension View {"] + debug + ["}", "#else", "extension View {"] + release + ["}", "#endif"]
+		XCTAssertTrue(Self.isMarkerFile(file))
+		XCTAssertFalse(Self.isMarkerFile(file.filter { $0 != "@_alwaysEmitIntoClient" }), "a Release method emitted into the module")
+		XCTAssertFalse(Self.isMarkerFile(file.enumerated().map { $0.offset > 7 && $0.element.hasSuffix("-> Self {") ? "public func f() -> some View {" : $0.element }), "an opaque type in Release")
+		XCTAssertFalse(Self.isMarkerFile(file.map { $0 == "self" ? "work()" : $0 }), "a Release body that does something")
+		XCTAssertFalse(Self.isMarkerFile(Array(file.dropLast()) + ["struct Leak {}", "#endif"]), "a type in Release")
+		XCTAssertFalse(Self.isMarkerFile(Array(file.prefix(4)) + debug + ["public func g() -> some View {", "modifier(M())", "}"] + Array(file.dropFirst(7))), "a Debug method with no Release twin")
+		XCTAssertFalse(Self.isMarkerFile(["import SwiftUI", "extension View {"] + release + ["}"]), "no gate")
 	}
 
 	func testTheScanRejectsCodeThatEscapesTheGate() {
@@ -104,6 +128,60 @@ final class SourceGateTests: XCTestCase {
 			}
 		}
 		return depth == 0 && releaseBranch?.contains("exit(1)") == true
+	}
+
+	/// Whether `code` has the markers' shape: `import SwiftUI`, then one `gate` block with one `#else`.
+	/// The Release branch holds only `extension View` blocks of `@_alwaysEmitIntoClient public func`s
+	/// that return `Self` with a body of `self`, and it declares the same methods, by name, as the
+	/// Debug branch, so a call site compiles in both.
+	private static func isMarkerFile(_ code: [String]) -> Bool {
+		guard code.count >= 4, code[0] == "import SwiftUI", code[1] == gate, code.last == "#endif" else { return false }
+		var depth = 0
+		var elseIndex: Int?
+		for index in 1..<code.count {
+			let line = code[index]
+			if line.hasPrefix("#if") {
+				depth += 1
+			} else if line.hasPrefix("#endif") {
+				depth -= 1
+				if depth == 0, index != code.count - 1 { return false }
+			} else if depth == 1, line.hasPrefix("#elseif") {
+				return false
+			} else if depth == 1, line.hasPrefix("#else") {
+				guard elseIndex == nil else { return false }
+				elseIndex = index
+			}
+		}
+		guard depth == 0, let elseIndex else { return false }
+		let debug = Array(code[2..<elseIndex])
+		let release = Array(code[(elseIndex + 1)..<(code.count - 1)])
+		let declarations = ["struct ", "class ", "enum ", "actor ", "protocol ", "var ", "let ", "static ", "typealias ", "init(", "subscript", "#if", "import "]
+		var index = 0
+		var functions = 0
+		while index < release.count {
+			let line = release[index]
+			if line == "extension View {" || line == "}" {
+				index += 1
+				continue
+			}
+			guard line == "@_alwaysEmitIntoClient", index + 1 < release.count, release[index + 1].hasPrefix("public func ") else { return false }
+			// The signature runs to the line that opens the body.
+			var end = index + 1
+			while release[end].hasSuffix("{") == false {
+				end += 1
+				guard end < release.count, declarations.contains(where: { release[end].hasPrefix($0) }) == false else { return false }
+			}
+			guard release[end].hasSuffix("-> Self {"), end + 2 < release.count, Array(release[(end + 1)...(end + 2)]) == ["self", "}"] else { return false }
+			functions += 1
+			index = end + 3
+		}
+		return functions > 0 && methodNames(debug) == methodNames(release)
+	}
+
+	private static func methodNames(_ lines: [String]) -> [String] {
+		lines.filter { $0.hasPrefix("public func ") }
+			.map { String($0.dropFirst("public func ".count).prefix { $0 != "(" }) }
+			.sorted()
 	}
 
 	/// Whether `code` (non-blank, non-comment lines) is one `gate` block: it opens on the first

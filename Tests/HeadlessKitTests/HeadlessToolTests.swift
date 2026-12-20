@@ -3,7 +3,7 @@
 //  HeadlessKitTests
 //
 
-#if canImport(Network)
+#if os(macOS) && canImport(Network)
 import Foundation
 import XCTest
 import HeadlessKit
@@ -184,7 +184,7 @@ final class HeadlessToolCommandTests: XCTestCase {
 		assertUsageError(["open", "a://b", "c://d"], containing: "usage: open <url>")
 		assertUsageError(["open", "reset-password?token=s3cret"], containing: "open expects a URL with a scheme, such as myapp://settings; got 'reset-password?token=…'")
 		assertUsageError(["open", "a://b", "--format", "dot"], containing: "unknown option '--format'")
-		assertUsageError(["teleport"], containing: "use build, up, exec, open, down, reset, test or help")
+		assertUsageError(["teleport"], containing: "use init, doctor, build, up, exec, open, down, reset, test or help")
 	}
 
 	func testUnknownOptionsMissingValuesAndStrayArgumentsAreUsageErrors() {
@@ -3792,8 +3792,6 @@ extension HeadlessSimulatorTests {
 	}
 }
 
-#endif
-
 // MARK: - What a project may not declare
 
 final class HeadlessProjectLimitsTests: XCTestCase {
@@ -3824,3 +3822,4 @@ final class HeadlessProjectLimitsTests: XCTestCase {
 		}
 	}
 }
+#endif

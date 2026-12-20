@@ -17,6 +17,10 @@ import HeadlessScenario
 /// unusable value, a stray argument or a single-valued option given twice is a usage error.
 enum HeadlessToolCommand: Equatable {
 	case help
+	/// `doctor`: check the machine and the app's project; runs with or without a `headless.json`.
+	case doctor
+	/// `init`: write `headless.json`, a smoke scenario and a starter adapter; runs without a `headless.json`.
+	case setUp(HeadlessInit.Options)
 	case build
 	case live(installation: String, operation: LiveOperation)
 	/// `launchFile` is the file `--launch` names, relative to the working directory, unread: its
@@ -51,6 +55,17 @@ enum HeadlessToolCommand: Equatable {
 		case "build":
 			let scanned = try scan(rest, options: [], positionals: .none)
 			return scanned.isHelp ? .help : .build
+		case "doctor":
+			let scanned = try scan(rest, options: [], positionals: .none)
+			return scanned.isHelp ? .help : .doctor
+		case "init":
+			let scanned = try scan(rest, options: [.project, .scheme, .force], positionals: .none)
+			if scanned.isHelp { return .help }
+			return .setUp(HeadlessInit.Options(
+				container: scanned.single(OptionSpec.project.name),
+				scheme: scanned.single(OptionSpec.scheme.name),
+				force: scanned.flags.contains(OptionSpec.force.name)
+			))
 		case "up":
 			// The project's own `--launch` replaces the tool's.
 			let builtIn: [OptionSpec] = projectOwnsLaunch(upOptions) ? [.state, .appMoves] : [.state, .appMoves, .launch]
@@ -137,7 +152,7 @@ enum HeadlessToolCommand: Equatable {
 				stepTimeout: stepTimeout
 			)
 		default:
-			throw HeadlessUsageError("unknown command '\(verb)'; use build, up, exec, open, down, reset, test or help for all commands")
+			throw HeadlessUsageError("unknown command '\(verb)'; use init, doctor, build, up, exec, open, down, reset, test or help for all commands")
 		}
 	}
 
@@ -215,6 +230,8 @@ enum HeadlessToolCommand: Equatable {
 			"",
 			"COMMANDS:",
 			"  build   Build the app for installation a's simulator.",
+			"  init    Write headless.json, a smoke scenario and a starter adapter for the Xcode project here.",
+			"  doctor  Check Xcode, Simulator runtimes, headless.json and the app's project for setup problems.",
 			"  device-port  Print the running device app's listener port. Use device-port <UDID> <bundle>.",
 			"  watch   Stream events until interrupted.",
 			"  mcp     Serve Model Context Protocol tools on stdin and stdout.",
@@ -239,6 +256,10 @@ enum HeadlessToolCommand: Equatable {
 			"    --simulator-session <name>  Explicit spelling of --session. Required on up if the project defines --session.",
 			"    --endpoint <file>    Attach to a running app's local endpoint file.",
 			"    --device <UDID> <bundle> <port>  Attach via a locally forwarded physical device port.",
+			"  init:",
+			"    --project <name>      The .xcodeproj or .xcworkspace to build, when the directory has several.",
+			"    --scheme <name>       The app's scheme, when the project has several.",
+			"    --force               Replace an existing headless.json. Sources and scenarios are never replaced.",
 			"  up, exec, open, down, reset, watch, mcp, run, record, upload, download:",
 			"    --state <name>        Installation name; its device is the device prefix + name. (default: a)",
 			"  up, test:",
@@ -330,6 +351,9 @@ enum HeadlessToolCommand: Equatable {
 		static let coverage = OptionSpec(name: "coverage", takesValue: false, isRepeatable: false)
 		static let report = OptionSpec(name: "report", takesValue: true, isRepeatable: false)
 		static let stepTimeout = OptionSpec(name: "step-timeout", takesValue: true, isRepeatable: false)
+		static let project = OptionSpec(name: "project", takesValue: true, isRepeatable: false)
+		static let scheme = OptionSpec(name: "scheme", takesValue: true, isRepeatable: false)
+		static let force = OptionSpec(name: "force", takesValue: false, isRepeatable: false)
 
 		init(name: String, takesValue: Bool, isRepeatable: Bool) {
 			self.name = name

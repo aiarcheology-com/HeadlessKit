@@ -3,6 +3,7 @@
 //  HeadlessKitTests
 //
 
+#if os(macOS)
 import Foundation
 import XCTest
 import HeadlessScenario
@@ -126,3 +127,4 @@ final class HeadlessSimulatorChoiceTests: XCTestCase {
 		XCTAssertEqual(choice, .init(runtimeIdentifier: "rt.iOS-26-0-1", deviceTypeIdentifier: "dt.iPhone-A"), "26.1 stays beyond SDK 26.0")
 	}
 }
+#endif

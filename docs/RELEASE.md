@@ -4,8 +4,9 @@
 
 ## Release footprint
 
-An app's Release build carries nothing of the kit, with no workaround in the app. Every source
-file compiles only under `#if DEBUG || HeadlessHost`, so in Release its modules are empty:
+An app's Release build carries nothing of the kit, with no workaround in the app. Serving code compiles
+only under `#if DEBUG || HeadlessHost`. The [experimental probe markers](proposals/VIEW-PROBES.md)
+are inline no-ops in Release. For the adapter modules,
 `import HeadlessKit` still resolves, and there is no server, no listener and no `Network` import
 to link. Xcode links package products into every configuration, and dead-stripping keeps Swift
 type metadata, so gating the app's own calls alone would not remove the kit.
@@ -105,12 +106,12 @@ Run it on an `.xcarchive`, or on a build product beside its dSYMs: a Release pro
 stripped, so symbols come from the dSYM, and a stripped Release file without one fails the check.
 In the control such a file is only marked, like Xcode's `__preview.dylib` above.
 
-CI runs it on `Examples/CounterApp` and `Examples/UIKitCounterApp`
+CI runs it on `Examples/CounterApp`, `Examples/UIKitCounterApp` and `Examples/ProbesApp`
 (`scripts/check-example-footprint.sh [example]`), which link the products an app does; it also
 requires 0 imports there, since the examples link nothing else. It checks
 the trait build too (`scripts/check-host-build.sh`), which shows every module, `HeadlessScenario`
 included, empty in a release build without the trait. `SourceGateTests` fails when a source file
-under `Sources/` is not gated from its first line of code to its last.
+under `Sources/` escapes its gate. The one marker file has a separate check for its Release methods.
 
 ## Versioning
 

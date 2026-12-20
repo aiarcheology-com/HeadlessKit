@@ -16,7 +16,14 @@ package enum HeadlessOpenURL {
 	/// string that would need its characters encoded first included, so what is opened is what
 	/// was written.
 	package static func url(_ text: String) -> URL? {
-		guard let url = URL(string: text, encodingInvalidCharacters: false), url.scheme?.isEmpty == false else { return nil }
+		// Before iOS 17, URL(string:) never encodes: it already refuses what would need encoding.
+		let parsed: URL?
+		if #available(iOS 17.0, *) {
+			parsed = URL(string: text, encodingInvalidCharacters: false)
+		} else {
+			parsed = URL(string: text)
+		}
+		guard let url = parsed, url.scheme?.isEmpty == false else { return nil }
 		return url
 	}
 

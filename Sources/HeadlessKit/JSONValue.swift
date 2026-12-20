@@ -102,6 +102,36 @@ extension JSONValue: ExpressibleByBooleanLiteral, ExpressibleByIntegerLiteral,
 	}
 }
 
+// MARK: - From Swift values
+
+extension JSONValue {
+
+	/// A number: `JSONValue(counter.count)` for `.number(Double(counter.count))`.
+	public init(_ value: some BinaryInteger) {
+		self = .number(Double(value))
+	}
+
+	public init(_ value: some BinaryFloatingPoint) {
+		self = .number(Double(value))
+	}
+
+	public init(_ value: Bool) {
+		self = .bool(value)
+	}
+
+	public init(_ value: String) {
+		self = .string(value)
+	}
+
+	/// Any `Encodable` value, as `HeadlessCoding`'s encoder writes it: a screen can describe its
+	/// state with a struct of its own and still send plain JSON, readable without its Swift types.
+	/// Throws what the encoder throws, such as for a non-finite number.
+	public init(encoding value: some Encodable) throws {
+		let data = try HeadlessCoding.makeEncoder().encode(value)
+		self = try HeadlessCoding.makeDecoder().decode(JSONValue.self, from: data)
+	}
+}
+
 // MARK: - Accessors
 
 extension JSONValue {

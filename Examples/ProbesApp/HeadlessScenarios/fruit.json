@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"name": "fruit",
+	"installations": { "a": {} },
+	"steps": [
+		{ "name": "the list reports its @State", "on": "a",
+			"expect": [ { "route": "list" }, { "equals": { "pointer": "/state/query", "value": "" } },
+				{ "equals": { "pointer": "/state/favourites", "value": 0 } } ] },
+		{ "name": "a Binding is settable, and a value follows the next body", "on": "a",
+			"perform": { "action": "set-query", "arguments": { "value": "ap" } },
+			"expect": [ { "route": "list" }, { "equals": { "pointer": "/state/query", "value": "ap" } },
+				{ "equals": { "pointer": "/state/matches", "value": ["Apple", "Apricot", "Grape"] } } ] },
+		{ "name": "a push: the detail's probes replace the list's", "on": "a",
+			"perform": { "action": "open-first" },
+			"expect": [ { "route": "detail" }, { "equals": { "pointer": "/state/fruit", "value": "Apple" } },
+				{ "equals": { "pointer": "/state/favourite", "value": false } } ] },
+		{ "on": "a", "perform": { "action": "toggle-favourite" },
+			"expect": [ { "equals": { "pointer": "/state/favourite", "value": true } } ] },
+		{ "name": "a pop: the list is back, its @State kept", "on": "a",
+			"perform": { "action": "back" },
+			"expect": [ { "route": "list" }, { "equals": { "pointer": "/state/query", "value": "ap" } },
+				{ "equals": { "pointer": "/state/favourites", "value": 1 } } ] }
+	]
+}

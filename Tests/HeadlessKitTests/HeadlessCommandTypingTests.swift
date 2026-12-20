@@ -3,6 +3,7 @@
 //  HeadlessKitTests
 //
 
+#if os(macOS)
 import Foundation
 import XCTest
 import HeadlessKit
@@ -206,3 +207,4 @@ private final class StubDriver: HeadlessDriving, @unchecked Sendable {
 		help
 	}
 }
+#endif

@@ -16,6 +16,7 @@ import AppKit
 #endif
 
 /// The controller behind `HeadlessServerView`: one server per process, started once.
+@available(iOS 17.0, *)
 @MainActor
 final class HeadlessServerViewTests: XCTestCase {
 

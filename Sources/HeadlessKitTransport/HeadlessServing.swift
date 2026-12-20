@@ -35,6 +35,9 @@ public enum HeadlessStatus: Equatable, Sendable, CustomStringConvertible {
 
 /// Owns the process's one server, for the kit's in-app products: `HeadlessKitUI`'s view and
 /// `HeadlessKitUIKit`'s `serve` both start ``shared``.
+/// iOS 17 for Observation. The package's floor is iOS 16, so an app below 17 can link the kit;
+/// the serving entry points do nothing there.
+@available(iOS 17.0, *)
 @MainActor
 @Observable
 package final class HeadlessController {

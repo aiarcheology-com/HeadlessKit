@@ -48,6 +48,8 @@ enum HeadlessSimulatorChoice {
 			.filter { runtime in
 				// Only as precise as the SDK: a patch runtime (26.0.1) runs under its SDK (26.0).
 				let runtimeVersion = Array(version(runtime.version).prefix(cap.count))
+				// The in-app server requires Observation, independent of the app deployment target.
+				guard let major = runtimeVersion.first, major >= 17 else { return false }
 				let isDrivable = runtimeVersion == cap || runtimeVersion.lexicographicallyPrecedes(cap)
 				return runtime.isAvailable && (runtime.platform ?? "iOS") == "iOS" && isDrivable
 			}
@@ -58,7 +60,7 @@ enum HeadlessSimulatorChoice {
 				return Choice(runtimeIdentifier: runtime.identifier, deviceTypeIdentifier: newest.identifier)
 			}
 		}
-		throw Unavailable(description: "no available iOS runtime at or below SDK \(sdkVersion) with an iPhone device type")
+		throw Unavailable(description: "no available iOS 17 or newer runtime at or below SDK \(sdkVersion) with an iPhone device type")
 	}
 
 	/// `"27.0"` → `[27, 0]`, compared lexicographically.

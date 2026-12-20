@@ -1,0 +1,6 @@
+{
+	"app": ".build/headless/Build/Products/Debug-iphonesimulator/ProbesApp.app",
+	"build": ["xcodebuild", "-project", "ProbesApp.xcodeproj", "-scheme", "ProbesApp", "-configuration", "Debug",
+		"-destination", "platform=iOS Simulator,id={destination}", "-derivedDataPath", ".build/headless", "-quiet", "build"],
+	"devicePrefix": "headlesskit-probes-"
+}

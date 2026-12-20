@@ -10,10 +10,10 @@ From the directory that holds `headless.json`, run
 
 `swift run` writes its `.build` into the package directory, so do not point it at a shared or
 read-only checkout. Clone the kit into the app's own ignored build directory, as in
-[Try it in your app](INSTALL.md#try-it-in-your-app). For example, to read the CLI help for 1.3.0 run
+[Try it in your app](INSTALL.md#try-it-in-your-app). For example, to read the CLI help for 1.4.0 run
 
 ```sh
-git clone --branch v1.3.0 https://github.com/aiarcheology-com/HeadlessKit.git .build/HeadlessKit
+git clone --branch v1.4.0 https://github.com/aiarcheology-com/HeadlessKit.git .build/HeadlessKit
 swift run --package-path .build/HeadlessKit headless help
 ```
 
@@ -23,13 +23,20 @@ For a checkout you must not write into, give `swift run` a build directory of yo
 `swift run` adds a few seconds to every call. For a series of `exec` commands, run the binary it
 built: `.build/HeadlessKit/.build/debug/headless exec state`.
 
+Run `headless doctor` from the app directory. It reads nearby Xcode project
+files and checks up to 5,000 Swift files. These checks are advisory for conditional Swift
+code, workspaces and settings inherited through xcconfig files. Verify a Release build too.
+The launcher requires an iPhone runtime running iOS 17 or later within the selected SDK.
+
 ## Commands and options
 
-The table covers `main`. The [live automation commands](AUTOMATION.md) from `mcp`
-through `device-port`, `exec capabilities` and the new target selection options are unreleased.
+HeadlessKit 1.4.0 adds the [live automation commands](AUTOMATION.md) from `mcp`
+through `device-port`, `exec capabilities` and target selection options.
 
 | Command | What it does |
 |-|-|
+| `init` | Generate `headless.json`, a Debug adapter and a smoke scenario. Select a project or workspace with `--project <name>` and the app scheme with `--scheme <name>`. Use `--force` to replace an existing `headless.json`. |
+| `doctor` | Check the selected Xcode, Simulator runtimes, project, package links, deployment settings, Debug guards, lint exclusions and Git ignores. This read-only command also reports missing `headless.json`. A `FAIL` produces a nonzero exit. |
 | `mcp` | Serve agent tools over stdio for a running app. |
 | `watch` | Subscribe to command completions, route changes and adapter events. |
 | `run` | Run one scenario against the current app, keeping its data. |

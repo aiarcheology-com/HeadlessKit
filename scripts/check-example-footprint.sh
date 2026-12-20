@@ -20,6 +20,7 @@ example=CounterApp
 case "${1:-}" in
 	CounterApp) shift; wiring=HeadlessKitUI ;;
 	UIKitCounterApp) example="$1"; shift; wiring=HeadlessKitUIKit ;;
+	ProbesApp) example="$1"; shift; wiring=HeadlessKitUI ;;
 	"" | */*) wiring=HeadlessKitUI ;;
 	*)
 		examples="$(cd "$root/Examples" && for project in */*.xcodeproj; do printf ' %s' "${project%%/*}"; done)"
@@ -62,7 +63,15 @@ while IFS= read -r -d '' file; do
 	[[ "$(file -b "$file")" == Mach-O* ]] || continue
 	xcrun nm -U -j "$file" >> "$derived/debug-symbols"
 done < <(find "$products/Debug-iphonesimulator/$example.app" -type f -print0)
-for module in HeadlessKit HeadlessKitTransport "$wiring"; do
+modules=(HeadlessKit HeadlessKitTransport "$wiring")
+if [[ "$example" == ProbesApp ]]; then
+	modules+=(HeadlessKitProbes)
+	xcrun swiftc -O -swift-version 6 "$root/Sources/HeadlessKitProbes/ProbeMarkers.swift" \
+		"$root/Tests/HeadlessKitTests/Fixtures/ReleaseMarkers/main.swift" -o "$derived/check-markers"
+	"$derived/check-markers"
+	echo "PASS: Release probes skip their arguments."
+fi
+for module in "${modules[@]}"; do
 	rc=0
 	n="$(grep -c "\$s${#module}$module" "$derived/debug-symbols")" || rc=$?
 	(( rc <= 1 )) || { echo "error: grep failed" >&2; exit 2; }
